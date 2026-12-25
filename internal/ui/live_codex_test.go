@@ -82,11 +82,13 @@ func TestLiveCodexSeesSiblingsAndResumes(t *testing.T) {
 	}
 
 	r := start()
-	awaitCodex(t, r, 20*time.Second, "Doyoutrust")
-	if err := r.Write([]byte("\r")); err != nil {
-		t.Fatal(err)
+	// Not every codex version asks about a new directory before it starts.
+	if awaitCodex(t, r, 20*time.Second, "Doyoutrust", "OpenAICodex") == "Doyoutrust" {
+		if err := r.Write([]byte("\r")); err != nil {
+			t.Fatal(err)
+		}
+		awaitCodex(t, r, 20*time.Second, "OpenAICodex")
 	}
-	awaitCodex(t, r, 20*time.Second, "OpenAICodex")
 	typeCodex(t, r, "Call the deck sessions tool once, then reply with only the name of the other session.")
 	// codex may ask before it calls a tool; the first choice allows it once.
 	if awaitCodex(t, r, 60*time.Second, "plucky-heron-bbbb", "Allow") == "Allow" {
