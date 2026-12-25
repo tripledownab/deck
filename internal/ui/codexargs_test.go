@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/tripledownab/deck/internal/coord"
+	"github.com/tripledownab/deck/internal/gittest"
 	"github.com/tripledownab/deck/internal/store"
 )
 
@@ -182,5 +183,55 @@ func TestCodexStartsIdleAndWired(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatalf("the agent was not given its hook address:\n%s", screen)
 		}
+	}
+}
+
+// TestACodexSessionIsReviewedByCodex starts the session as Deck does, because
+// the coordinator only knows which reviewer to use from what start tells it.
+func TestACodexSessionIsReviewedByCodex(t *testing.T) {
+	path := os.Getenv("PATH")
+	bin := fakeBin(t, map[string]string{
+		"codex": `#!/bin/sh
+[ "$1" = exec ] || exec sleep 30
+cat >/dev/null
+echo '{"type":"item.completed","item":{"type":"agent_message","text":"by codex"}}'
+echo '{"type":"turn.completed","usage":{"output_tokens":7}}'
+`,
+		"claude": "#!/bin/sh\nexit 1\n",
+	})
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+path)
+	repo, head := gittest.RepoWith(t, "router.go", "package gateway\n")
+	if err := os.WriteFile(filepath.Join(repo, "router.go"), []byte("package gateway // changed\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	st := &store.State{}
+	p := st.AddProject(store.Project{Name: "demo", Path: repo})
+	sess := st.AddSession(store.Session{ProjectID: p.ID, Name: "s", Agent: "codex", Dir: t.TempDir()})
+	c, err := coord.Start(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	m := sized(New(st, "codex", nil), 120, 30)
+	m.coord = c
+	t.Cleanup(func() { m.Close() })
+	next, _ := m.start(sess)
+	if m = next.(Model); m.fault != nil {
+		t.Fatal(m.fault)
+	}
+	c.Register(coord.Session{ID: "them", ProjectID: p.ID, Name: "wily-crane-bbbb", Dir: repo, Isolated: true, BaseRef: head})
+
+	job, err := c.Analyse(sess.ID, "wily-crane-bbbb", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for deadline := time.Now().Add(5 * time.Second); job.State == coord.JobRunning && time.Now().Before(deadline); {
+		time.Sleep(20 * time.Millisecond)
+		if job, err = c.Analysis(sess.ID, job.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if job.Answer != "by codex" {
+		t.Errorf("job = %+v, want codex's answer", job)
 	}
 }

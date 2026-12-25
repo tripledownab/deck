@@ -21,7 +21,7 @@ import (
 // run is what a spawned review will report. Without this the tests invoke the
 // real claude: a probe measured one at $0.106, and in CI, where it is not
 // installed, the spawn would fail while the tests still passed.
-func analysable(t *testing.T, run agent.ClaudeRun, spawnErr error) *Coordinator {
+func analysable(t *testing.T, run agent.HeadlessRun, spawnErr error) *Coordinator {
 	t.Helper()
 	return analysableWatching(t, run, spawnErr, nil)
 }
@@ -29,7 +29,7 @@ func analysable(t *testing.T, run agent.ClaudeRun, spawnErr error) *Coordinator 
 // analysableWatching is analysable, recording the prompt each spawn is given.
 // The prompt is the only place a caller's question becomes visible, so without
 // this nothing proves the question reaches the reviewer at all.
-func analysableWatching(t *testing.T, run agent.ClaudeRun, spawnErr error, seen *[]string) *Coordinator {
+func analysableWatching(t *testing.T, run agent.HeadlessRun, spawnErr error, seen *[]string) *Coordinator {
 	t.Helper()
 	dir, head := worktreeSession(t)
 	if err := os.WriteFile(filepath.Join(dir, "auth.go"),
@@ -37,7 +37,7 @@ func analysableWatching(t *testing.T, run agent.ClaudeRun, spawnErr error, seen 
 		t.Fatal(err)
 	}
 	var mu sync.Mutex
-	c := startWith(t, func(_ context.Context, _, prompt string, _ func(agent.Tokens)) (agent.ClaudeRun, error) {
+	c := startWith(t, func(_ context.Context, _, prompt string, _ func(agent.Tokens)) (agent.HeadlessRun, error) {
 		if seen != nil {
 			mu.Lock()
 			*seen = append(*seen, prompt)
@@ -56,7 +56,7 @@ func analysableWatching(t *testing.T, run agent.ClaudeRun, spawnErr error, seen 
 // scoping and the two refusals are stated once; if they drifted, a spawned run
 // could read a session the work tool would not show.
 func TestAnalyseRefusesTheSameThingsWorkDoes(t *testing.T) {
-	c := analysable(t, agent.ClaudeRun{}, nil)
+	c := analysable(t, agent.HeadlessRun{}, nil)
 	c.Register(Session{ID: "shared", ProjectID: "p1", Name: "brisk-heron-cccc",
 		Dir: t.TempDir(), Isolated: false})
 	c.Register(Session{ID: "far", ProjectID: "OTHER", Name: "quiet-lynx-dddd",
@@ -89,9 +89,9 @@ func TestAnalyseReturnsBeforeItFinishes(t *testing.T) {
 	// run open is what makes "still running" a fact rather than a gamble.
 	release := make(chan struct{})
 	defer close(release)
-	c := analysableWith(t, func(_ context.Context, _, _ string, _ func(agent.Tokens)) (agent.ClaudeRun, error) {
+	c := analysableWith(t, func(_ context.Context, _, _ string, _ func(agent.Tokens)) (agent.HeadlessRun, error) {
 		<-release
-		return agent.ClaudeRun{}, nil
+		return agent.HeadlessRun{}, nil
 	})
 
 	start := time.Now()
@@ -113,7 +113,7 @@ func TestAnalyseReturnsBeforeItFinishes(t *testing.T) {
 // TestAnalysisIsPrivateToTheSessionThatPaid keeps one agent from collecting
 // another's answer. A review is work someone spent money on.
 func TestAnalysisIsPrivateToTheSessionThatPaid(t *testing.T) {
-	c := analysable(t, agent.ClaudeRun{}, nil)
+	c := analysable(t, agent.HeadlessRun{}, nil)
 	c.Register(Session{ID: "other", ProjectID: "p1", Name: "brisk-heron-cccc", Dir: t.TempDir()})
 
 	job, err := c.Analyse("me", "wily-crane-bbbb", "")
@@ -132,7 +132,7 @@ func TestAnalysisIsPrivateToTheSessionThatPaid(t *testing.T) {
 // written on completion. A job still in flight would otherwise say 0s, which
 // is the one moment the caller most wants the number.
 func TestRunningJobReportsHowLongItHasWaited(t *testing.T) {
-	c := analysable(t, agent.ClaudeRun{}, nil)
+	c := analysable(t, agent.HeadlessRun{}, nil)
 	job, err := c.Analyse("me", "wily-crane-bbbb", "")
 	if err != nil {
 		t.Fatal(err)
@@ -152,7 +152,7 @@ func TestRunningJobReportsHowLongItHasWaited(t *testing.T) {
 // means no envelope came back, so there is no figure to add — inventing one
 // would be worse than the gap it fills.
 func TestAnUnusableRunRecordsNoCost(t *testing.T) {
-	c := analysable(t, agent.ClaudeRun{}, errors.New("claude: command not found"))
+	c := analysable(t, agent.HeadlessRun{}, errors.New("claude: command not found"))
 
 	job, err := c.Analyse("me", "wily-crane-bbbb", "")
 	if err != nil {
@@ -175,7 +175,7 @@ func TestAnUnusableRunRecordsNoCost(t *testing.T) {
 // record holds a full review, so a session that keeps asking would otherwise
 // grow without limit.
 func TestJobsAreBounded(t *testing.T) {
-	c := analysable(t, agent.ClaudeRun{Text: "ok", CostUSD: 0.01}, nil)
+	c := analysable(t, agent.HeadlessRun{Text: "ok", CostUSD: 0.01}, nil)
 
 	var first string
 	for i := range maxJobs + 5 {
@@ -208,7 +208,7 @@ func TestJobsAreBounded(t *testing.T) {
 // same time, so ordering by Started left the survivors to the map's iteration
 // order.
 func TestJobsAreTrimmedInTheOrderStarted(t *testing.T) {
-	c := analysable(t, agent.ClaudeRun{}, nil)
+	c := analysable(t, agent.HeadlessRun{}, nil)
 	at := time.Now()
 	var made []string
 	c.mu.Lock()
@@ -233,7 +233,7 @@ func TestJobsAreTrimmedInTheOrderStarted(t *testing.T) {
 // TestUnregisterDropsJobsAndSpend matches how claims and the inbox behave: a
 // session's record goes with the session.
 func TestUnregisterDropsJobsAndSpend(t *testing.T) {
-	c := analysable(t, agent.ClaudeRun{}, nil)
+	c := analysable(t, agent.HeadlessRun{}, nil)
 	job, err := c.Analyse("me", "wily-crane-bbbb", "")
 	if err != nil {
 		t.Fatal(err)
@@ -253,7 +253,7 @@ func TestUnregisterDropsJobsAndSpend(t *testing.T) {
 // $0.237 depending on whether its context was read from cache or written to
 // it, so the running total is what makes a pattern visible.
 func TestSpendAccumulatesAcrossRuns(t *testing.T) {
-	c := analysable(t, agent.ClaudeRun{Text: "looks fine", CostUSD: 0.05,
+	c := analysable(t, agent.HeadlessRun{Text: "looks fine", CostUSD: 0.05,
 		Tokens: agent.Tokens{Input: 10, Output: 20, CacheWrite: 23698}}, nil)
 
 	for range 3 {
@@ -276,7 +276,7 @@ func TestAFailedRunStillCountsAgainstSpend(t *testing.T) {
 	// carries its cost, with Failure set. The earlier version of this test
 	// paired a cost with a Go error, which no production path produces, so it
 	// asserted a property nothing implemented.
-	c := analysable(t, agent.ClaudeRun{CostUSD: 0.09, Failure: "error_max_turns: ran out of turns"}, nil)
+	c := analysable(t, agent.HeadlessRun{CostUSD: 0.09, Failure: "error_max_turns: ran out of turns"}, nil)
 
 	job, err := c.Analyse("me", "wily-crane-bbbb", "")
 	if err != nil {
@@ -298,7 +298,7 @@ func TestAFailedRunStillCountsAgainstSpend(t *testing.T) {
 // TestFinishedJobCarriesItsUsage pins the split the bill is explained by.
 func TestFinishedJobCarriesItsUsage(t *testing.T) {
 	want := agent.Tokens{Input: 10, Output: 20, CacheRead: 5, CacheWrite: 23698}
-	c := analysable(t, agent.ClaudeRun{Text: "ok", CostUSD: 0.05, Tokens: want}, nil)
+	c := analysable(t, agent.HeadlessRun{Text: "ok", CostUSD: 0.05, Tokens: want}, nil)
 
 	job, err := c.Analyse("me", "wily-crane-bbbb", "")
 	if err != nil {
@@ -358,7 +358,7 @@ func toolPayload(t *testing.T, result any) map[string]any {
 // tools/call — with the spawn stubbed, so it proves the dispatch and the
 // argument names without costing anything.
 func TestAnalyseIsCallableOverMCP(t *testing.T) {
-	c := analysable(t, agent.ClaudeRun{
+	c := analysable(t, agent.HeadlessRun{
 		Text: "the retry budget is unbounded", CostUSD: 0.05,
 		Tokens: agent.Tokens{Input: 10, Output: 20}, Took: 3 * time.Second,
 	}, nil)
@@ -417,7 +417,7 @@ func TestAnalyseIsCallableOverMCP(t *testing.T) {
 // the general review instead of what was asked.
 func TestTheQuestionReachesTheReviewer(t *testing.T) {
 	var prompts []string
-	c := analysableWatching(t, agent.ClaudeRun{Text: "ok"}, nil, &prompts)
+	c := analysableWatching(t, agent.HeadlessRun{Text: "ok"}, nil, &prompts)
 
 	const asked = "does the retry budget have an upper bound?"
 	got := rpc(t, c, "me", "tools/call", map[string]any{
@@ -448,7 +448,7 @@ func TestTheQuestionReachesTheReviewer(t *testing.T) {
 // the question must still ask something.
 func TestAGeneralReviewGetsTheDefaultQuestion(t *testing.T) {
 	var prompts []string
-	c := analysableWatching(t, agent.ClaudeRun{Text: "ok"}, nil, &prompts)
+	c := analysableWatching(t, agent.HeadlessRun{Text: "ok"}, nil, &prompts)
 
 	job, err := c.Analyse("me", "wily-crane-bbbb", "   ")
 	if err != nil {
@@ -467,14 +467,14 @@ func TestAGeneralReviewGetsTheDefaultQuestion(t *testing.T) {
 // show it on — the opposite of the visibility the cost reporting exists for.
 func TestCloseStopsARunningAnalysis(t *testing.T) {
 	cancelled := make(chan bool, 1)
-	c := analysableWith(t, func(ctx context.Context, _, _ string, _ func(agent.Tokens)) (agent.ClaudeRun, error) {
+	c := analysableWith(t, func(ctx context.Context, _, _ string, _ func(agent.Tokens)) (agent.HeadlessRun, error) {
 		select {
 		case <-ctx.Done():
 			cancelled <- true
 		case <-time.After(5 * time.Second):
 			cancelled <- false
 		}
-		return agent.ClaudeRun{}, ctx.Err()
+		return agent.HeadlessRun{}, ctx.Err()
 	})
 
 	if _, err := c.Analyse("me", "wily-crane-bbbb", ""); err != nil {
@@ -509,11 +509,11 @@ func TestARunningAnalysisReportsWhatItIsUsing(t *testing.T) {
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 
-	c := analysableWith(t, func(_ context.Context, _, _ string, onUsage func(agent.Tokens)) (agent.ClaudeRun, error) {
+	c := analysableWith(t, func(_ context.Context, _, _ string, onUsage func(agent.Tokens)) (agent.HeadlessRun, error) {
 		onUsage(agent.Tokens{Input: 2, CacheWrite: 7954, Output: 120})
 		close(reported)
 		<-release
-		return agent.ClaudeRun{Text: "looks sound", CostUSD: 0.05}, nil
+		return agent.HeadlessRun{Text: "looks sound", CostUSD: 0.05}, nil
 	})
 
 	job, err := c.Analyse("me", "wily-crane-bbbb", "")

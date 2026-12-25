@@ -27,6 +27,7 @@ type Session struct {
 	Title     string
 	Branch    string
 	Dir       string // worktree or project directory
+	Agent     string // the program it runs; decides who reviews for it
 
 	// Project is the project's display name. Carried so a row that crosses the
 	// project boundary can say which repository it is from: a connected
@@ -68,8 +69,9 @@ type Coordinator struct {
 	// jobs are spawned analyses, and spend is what each session's have cost
 	// it. Both are dropped with the session, like claims and the inbox: a
 	// review belongs to the session that paid for it.
-	jobs  map[string]*Job
-	spend map[string]float64
+	jobs     map[string]*Job
+	spend    map[string]float64
+	unpriced map[string]int // output tokens of finished reviews that came with no cost
 
 	// titles are the titles agents have set on their own sessions and the UI
 	// has not yet saved, by session id. See SetOwnTitle.
@@ -91,19 +93,19 @@ type Coordinator struct {
 	server   *server
 }
 
-// Reviewer performs one spawned analysis. Deck uses claude; a caller may
-// substitute another, and the tests do so the suite neither spends money nor
-// needs the CLI installed.
+// Reviewer performs one spawned analysis. reviewerFor picks the real one; a
+// caller may substitute another, and the tests do so the suite neither spends
+// money nor needs the CLI installed.
 //
 // onUsage is called with the run's accounting as it accumulates, so a job in
 // flight can report what it is using. A reviewer that cannot report until it
 // finishes simply never calls it.
-type Reviewer func(ctx context.Context, dir, prompt string, onUsage func(agent.Tokens)) (agent.ClaudeRun, error)
+type Reviewer func(ctx context.Context, dir, prompt string, onUsage func(agent.Tokens)) (agent.HeadlessRun, error)
 
 // Option configures a Coordinator at startup.
 type Option func(*Coordinator)
 
-// WithReviewer replaces who performs a spawned analysis.
+// WithReviewer replaces who performs every spawned analysis.
 func WithReviewer(r Reviewer) Option {
 	return func(c *Coordinator) { c.spawn = r }
 }
@@ -125,12 +127,10 @@ func Start(notesDir string, opts ...Option) (*Coordinator, error) {
 		peers:     map[string]map[string]bool{},
 		jobs:      map[string]*Job{},
 		spend:     map[string]float64{},
+		unpriced:  map[string]int{},
 		titles:    map[string]string{},
-		spawn: func(ctx context.Context, dir, prompt string, onUsage func(agent.Tokens)) (agent.ClaudeRun, error) {
-			return agent.RunClaude(ctx, dir, prompt, onUsage, "--permission-mode", "plan")
-		},
-		status:   newStatusBoard(),
-		notesDir: notesDir,
+		status:    newStatusBoard(),
+		notesDir:  notesDir,
 	}
 	// Options after the defaults, so a caller replaces rather than races them.
 	for _, opt := range opts {

@@ -550,9 +550,9 @@ Both ways in share one rule. `store.TitleLimit` caps the form's input and the
 tool's argument alike, and the tool folds whitespace to single spaces because
 the card has one line.
 
-### A spawned review (`coord.Analyse`, `agent.RunClaude`)
+### A spawned review (`coord.Analyse`, `coord.reviewerFor`)
 
-`analyse` starts a **separate agent** to review a sibling's work. Four
+`analyse` starts a **separate agent** to review a sibling's work. These
 decisions shape it, and each was reached by measuring rather than by argument.
 
 **Asynchronous, because the timeout is not ours.** A synchronous tool call
@@ -566,10 +566,19 @@ and `Analysis` collects it.
 diff in its prompt and no coordination config, because it has nothing to ask
 anyone; wiring it to this server would be surface with no caller. It runs under
 a permission mode that answers a question but refuses to act, so a review
-cannot become an edit. Everything it needs must therefore be in the prompt,
+cannot become an edit. codex has no such mode, so `codexReviewArgs` takes its
+tools away one by one, over a read-only sandbox with approvals off, and leaves
+out the user's config because an MCP server in it acts outside the sandbox. It
+runs in an empty directory, so the repository under review cannot instruct its
+reviewer through an `AGENTS.md`.
+`TestLiveCodexReviewCannotAct` is the proof, and the thing to run when codex
+gains a tool. Everything it needs must therefore be in the prompt,
 which is what `TestTheQuestionReachesTheReviewer` pins.
 
-**A failed turn is a result, not an error.** `agent.ClaudeRun` carries
+**The session's own CLI reviews.** A `codex` session gets codex and any other
+gets claude, so nobody needs a second subscription to have work reviewed.
+
+**A failed turn is a result, not an error.** `agent.HeadlessRun` carries
 `Failure` as a field rather than returning a Go error, because a turn that ran
 and refused still spent money and Go's convention tells a caller to discard the
 value alongside an error. That would put the bill out of reach in the one case
@@ -591,7 +600,9 @@ show. Only the **output** count moves: the first event of a turn already
 carries the final input, cache-read and cache-write figures — one measured run
 knew 15,888 read and 7,954 written before generating a word. And **cost appears
 only in the result event**, so a running badge showing dollars would sit at
-zero for the whole review and read as free. The sidebar therefore shows tokens
+zero for the whole review and read as free. codex gives usage only when the turn
+ends and no cost at all, so its run is marked `Unpriced` and its tokens are
+kept apart from the dollars rather than added to them as zero. The sidebar therefore shows tokens
 while a review runs and the total once it lands.
 
 Reading stdout to the end before waiting on the process is what makes the
@@ -605,7 +616,9 @@ reader an old answer and never the bill.
 
 `Close` cancels every run the coordinator started. Without that, quitting Deck
 mid-review left an agent running and billing with no surface left to show it
-on, which is the opposite of what the cost reporting exists for.
+on, which is the opposite of what the cost reporting exists for. It kills the
+process group, because a CLI installed through npm is a wrapper, and killing only
+that leaves the turn running.
 
 ### The store is global, not per-directory (`main.registerCwd`)
 

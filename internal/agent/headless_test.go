@@ -18,7 +18,7 @@ const captured = `{"type":"system","subtype":"init","session_id":"abc"}
 {"type":"result","subtype":"success","is_error":false,"result":"ZEPHYR_QUOTA_GUARD","duration_ms":1624,"num_turns":1,"total_cost_usd":0.23709,"usage":{"input_tokens":2,"output_tokens":4,"cache_read_input_tokens":0,"cache_creation_input_tokens":23698}}
 {"type":"trailing_event_added_later"}`
 
-func parse(t *testing.T, stream string) ClaudeRun {
+func parse(t *testing.T, stream string) HeadlessRun {
 	t.Helper()
 	run, err := readClaudeStream(strings.NewReader(stream), nil)
 	if err != nil {
@@ -144,7 +144,7 @@ func (f *failAfter) Read(p []byte) (int, error) {
 	return n, nil
 }
 
-// TestAReadFailureAfterTheResultKeepsTheAccounting is the property ClaudeRun's
+// TestAReadFailureAfterTheResultKeepsTheAccounting is the property HeadlessRun's
 // whole shape exists for, at the one boundary that used to break it. The
 // result event *is* the accounting, so once it has been parsed a later read
 // error cannot take back the cost, the tokens and the answer — otherwise a run

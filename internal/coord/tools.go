@@ -130,7 +130,7 @@ func toolSchemas() []map[string]any {
 		{
 			"name": "analysis",
 			"description": "Collect an analysis you started. Reports whether it is still " +
-				"running, and when finished the answer along with what it cost.",
+				"running, and when finished the answer along with what it used.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{

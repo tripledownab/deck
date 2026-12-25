@@ -58,6 +58,9 @@ type Job struct {
 	Tokens agent.Tokens
 	Err    string
 
+	// Unpriced means the reviewer's CLI reports no cost, so Cost says nothing.
+	Unpriced bool
+
 	// seq is the number the ID was made from, and orders a session's jobs for
 	// trimJobs. Started cannot: two jobs started back to back can read the
 	// same clock value.
@@ -144,13 +147,17 @@ type Badge struct {
 
 	// Spent is the session's running total, which only completed runs add to.
 	Spent float64
+
+	// Unpriced is the output of completed runs whose CLI reports no cost, so
+	// that they do not vanish from the badge as though they were free.
+	Unpriced int
 }
 
 // Analyses is a session's badge.
 func (c *Coordinator) Analyses(sessionID string) Badge {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	b := Badge{Spent: c.spend[sessionID]}
+	b := Badge{Spent: c.spend[sessionID], Unpriced: c.unpriced[sessionID]}
 	for _, j := range c.jobs {
 		if j.From == sessionID && j.State == JobRunning {
 			b.Running++

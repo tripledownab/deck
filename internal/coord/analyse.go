@@ -11,6 +11,7 @@ package coord
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -47,8 +48,8 @@ const defaultQuestion = "What is wrong, risky or incomplete in this change? " +
 //
 // The reviewer is handed the diff and given no coordination tools: it has
 // nothing to ask anyone, so wiring it to this server would be surface with no
-// caller. It runs in plan mode, which answers a question but refuses to act,
-// so a review cannot become an edit.
+// caller. It runs in a mode that answers a question but cannot act, so a review
+// cannot become an edit.
 func (c *Coordinator) Analyse(sessionID, target, question string) (*Job, error) {
 	found, w, elsewhere, err := c.workOf(sessionID, target)
 	if err != nil {
@@ -76,10 +77,13 @@ func (c *Coordinator) Analyse(sessionID, target, question string) (*Job, error) 
 	c.mu.Lock()
 	c.jobs[job.ID] = job
 	c.trimJobs(sessionID)
-	dir := found.Dir
+	dir, review := found.Dir, c.spawn
+	if review == nil {
+		review = reviewerFor(c.sessions[sessionID].Agent)
+	}
 	c.mu.Unlock()
 
-	go c.runAnalysis(job, dir, prompt)
+	go c.runAnalysis(job, review, dir, prompt)
 
 	// A copy, not the live record. The mutex guards the coordinator's own
 	// access to a job, not the caller's: handing back the pointer lets the
@@ -90,13 +94,27 @@ func (c *Coordinator) Analyse(sessionID, target, question string) (*Job, error) 
 	return &copied, nil
 }
 
+// reviewerFor is who reviews for a session: the CLI the session itself runs, so
+// a person who has only codex can still have work reviewed. Everything that is
+// not codex gets claude, which is also what cathode runs by default.
+func reviewerFor(program string) Reviewer {
+	if filepath.Base(program) == "codex" {
+		return func(ctx context.Context, _, prompt string, _ func(agent.Tokens)) (agent.HeadlessRun, error) {
+			return agent.RunCodexReview(ctx, prompt)
+		}
+	}
+	return func(ctx context.Context, dir, prompt string, onUsage func(agent.Tokens)) (agent.HeadlessRun, error) {
+		return agent.RunClaude(ctx, dir, prompt, onUsage, "--permission-mode", "plan")
+	}
+}
+
 // runAnalysis performs the spawned turn and records what it cost.
 //
 // A turn that ran and refused is a result carrying its own cost, so the total
 // counts it. An error here means the opposite: no envelope came back, so there
 // is no accounting to add and the job records why rather than inventing a
 // figure.
-func (c *Coordinator) runAnalysis(job *Job, dir, prompt string) {
+func (c *Coordinator) runAnalysis(job *Job, review Reviewer, dir, prompt string) {
 	// Derived from the coordinator's life, so Close stops this run. The
 	// timeout then bounds a run within that lifetime rather than standing in
 	// for one.
@@ -107,7 +125,7 @@ func (c *Coordinator) runAnalysis(job *Job, dir, prompt string) {
 	// sees the run using context rather than only a spinner. Cost is not here:
 	// the CLI reports it once, in the result, so a job in flight can say what
 	// it is using and not what it will cost.
-	run, err := c.spawn(ctx, dir, prompt, func(t agent.Tokens) {
+	run, err := review(ctx, dir, prompt, func(t agent.Tokens) {
 		c.mu.Lock()
 		job.Tokens = t
 		c.mu.Unlock()
@@ -123,8 +141,11 @@ func (c *Coordinator) runAnalysis(job *Job, dir, prompt string) {
 		return
 	}
 	job.Elapsed = run.Took
-	job.Cost, job.Tokens = run.CostUSD, run.Tokens
+	job.Cost, job.Tokens, job.Unpriced = run.CostUSD, run.Tokens, run.Unpriced
 	c.spend[job.From] += run.CostUSD
+	if run.Unpriced {
+		c.unpriced[job.From] += run.Tokens.Output
+	}
 	if run.Failed() {
 		job.State, job.Err = JobFailed, run.Failure
 		return

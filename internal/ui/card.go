@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/tripledownab/deck/internal/coord"
 	"github.com/tripledownab/deck/internal/store"
 )
 
@@ -95,14 +96,11 @@ func (m Model) sessionCard(sess *store.Session, active bool, width int, label st
 		// The total is kept alongside the live count rather than replaced by it.
 		// A session that has spent two dollars over five reviews and is running
 		// a sixth should not read as though it had spent nothing.
-		switch b := m.coord.Analyses(sess.ID); {
-		case b.Running > 0 && b.Spent > 0:
-			extra = append(extra, s.Accent.Render(fmt.Sprintf("⚗ %d · %s · $%.2f",
-				b.Running, compactCount(b.Output), b.Spent)))
-		case b.Running > 0:
-			extra = append(extra, s.Accent.Render(fmt.Sprintf("⚗ %d · %s", b.Running, compactCount(b.Output))))
-		case b.Spent > 0:
-			extra = append(extra, s.Faint.Render(fmt.Sprintf("⚗ $%.2f", b.Spent)))
+		b := m.coord.Analyses(sess.ID)
+		if text := reviewBadge(b); b.Running > 0 {
+			extra = append(extra, s.Accent.Render(text))
+		} else if text != "" {
+			extra = append(extra, s.Faint.Render(text))
 		}
 	}
 
@@ -121,4 +119,27 @@ func (m Model) sessionCard(sess *store.Session, active bool, width int, label st
 	// wraps: the card gains a row, the remainder starts at column 0 with no
 	// bar, and the column ends up taller than the pane beside it.
 	return append(lines, bar+truncate(strings.Join(extra, "  "), width-3))
+}
+
+// reviewBadge is what a session's reviews are using and have used, or "". A
+// figure of zero is left out, because it would read as free: codex counts
+// tokens only when a turn ends, and never says what one cost.
+func reviewBadge(b coord.Badge) string {
+	var parts []string
+	if b.Running > 0 {
+		parts = append(parts, fmt.Sprint(b.Running))
+	}
+	if b.Output > 0 {
+		parts = append(parts, compactCount(b.Output))
+	}
+	if b.Spent > 0 {
+		parts = append(parts, fmt.Sprintf("$%.2f", b.Spent))
+	}
+	if b.Unpriced > 0 {
+		parts = append(parts, compactCount(b.Unpriced)+" tok")
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "⚗ " + strings.Join(parts, " · ")
 }
