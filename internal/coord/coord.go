@@ -164,3 +164,10 @@ func (c *Coordinator) MCPConfigJSON(sessionID string) string {
 	return fmt.Sprintf(`{"mcpServers":{"%s":{"type":"http","url":"%s"}}}`,
 		serverName, c.server.urlFor(sessionID))
 }
+
+// CodexMCPOverride is the same wiring as MCPConfigJSON for codex, which takes
+// no config file: a value for its -c flag, whose right-hand side is TOML. It
+// adds one server for one run and leaves the user's own config.toml alone.
+func (c *Coordinator) CodexMCPOverride(sessionID string) string {
+	return fmt.Sprintf("mcp_servers.%s.url=%q", serverName, c.server.urlFor(sessionID))
+}

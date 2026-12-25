@@ -215,7 +215,7 @@ terminal.
 
 Almost all of it already works: `agent.Start` runs whatever `store.Session.Agent`
 names, `coordArgs` gives no coordination flags to a program it does not know,
-and `willResume` refuses `--continue` to anything but claude. `deck -agent
+and `resumeArgs` asks for no resume from one. `deck -agent
 /bin/zsh` is a working shell session today. What is missing is the menu entry,
 and three decisions around it.
 

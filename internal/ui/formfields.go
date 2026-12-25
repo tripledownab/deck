@@ -47,15 +47,15 @@ func (f *field) value() string {
 // capability boundary: any program that talks to a terminal runs in a pane,
 // and -agent takes one that is not here. What differs between them is how much
 // Deck can say about them — only claude reports turn status through hooks,
-// and only claude and cathode take a coordination config, so the rest show the
-// activity heuristic and cannot see their siblings.
+// so the rest show the activity heuristic, and only claude, cathode and codex
+// are wired to the coordination server, so the rest cannot see their siblings.
 var agentChoices = []choice{
 	{label: "claude", value: "claude",
 		help: "Claude Code. Exact turn status, and sees sibling sessions."},
 	{label: "cathode", value: "cathode",
 		help: "Single-session harness: inline diffs, approvals pane, sees siblings."},
 	{label: "codex", value: "codex",
-		help: "Runs in the pane. No coordination tools, status from pane activity."},
+		help: "Codex CLI. Sees sibling sessions, status from pane activity."},
 	{label: "gemini", value: "gemini",
 		help: "Runs in the pane. No coordination tools, status from pane activity."},
 }

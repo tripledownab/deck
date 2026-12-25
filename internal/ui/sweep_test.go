@@ -194,13 +194,13 @@ func TestWillResumeOnlyForIsolatedSessions(t *testing.T) {
 	}
 }
 
-// TestWillResumeIsClaudeOnly guards a flag from reaching an agent that does
-// not have it. dirHasHistory reads claude's transcript directory, so a
-// worktree claude once used would otherwise hand --continue to whatever ran
-// there next, and the pane would promise a resume that cannot happen.
-func TestWillResumeIsClaudeOnly(t *testing.T) {
+// TestClaudeHistoryResumesClaudeOnly guards the switch from one agent to
+// another. A worktree claude once used holds nothing the next agent can
+// continue, and the pane would promise a resume that cannot happen.
+func TestClaudeHistoryResumesClaudeOnly(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	t.Setenv("CODEX_HOME", "")
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(home, ".claude", "projects", claudeSlug(dir)), 0o755); err != nil {
 		t.Fatal(err)
@@ -213,7 +213,7 @@ func TestWillResumeIsClaudeOnly(t *testing.T) {
 	for _, other := range []string{"codex", "gemini", "cathode"} {
 		sess := store.Session{Dir: dir, Isolated: true, Agent: other}
 		if willResume(&sess) {
-			t.Errorf("%s claims it will resume; --continue is claude's flag", other)
+			t.Errorf("%s claims it will resume a conversation only claude has", other)
 		}
 	}
 }
