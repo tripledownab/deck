@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
+
+	"github.com/tripledownab/deck/internal/agent"
 )
 
 type toolCall struct {
@@ -104,8 +106,14 @@ func (s *server) dispatch(sessionID string, p toolCall) map[string]any {
 			out["answer"] = job.Answer
 		}
 		if job.State != JobRunning {
-			out["cost_usd"] = job.Cost
-			out["tokens"] = job.Tokens
+			if job.Unpriced {
+				out["cost"] = "not reported by the reviewer's CLI, and not in session_spend_usd"
+			} else {
+				out["cost_usd"] = job.Cost
+			}
+			if !job.Unpriced || job.Tokens != (agent.Tokens{}) {
+				out["tokens"] = job.Tokens // codex counts none for a turn that failed
+			}
 			out["took"] = job.Elapsed.Round(time.Second).String()
 			out["session_spend_usd"] = s.c.Spend(sessionID)
 		}

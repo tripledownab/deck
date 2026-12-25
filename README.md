@@ -330,13 +330,14 @@ An agent can also read a sibling's work directly, and have it reviewed. `work`
 returns the summary and patch of another session's worktree, which needs
 nothing from that session — it is read while that agent is mid-turn and
 interrupts nothing. `analyse` goes further and starts a **separate agent** to
-review it.
+review it: `codex` for a `codex` session, and `claude` for any other.
 
 That review is asynchronous, because a real one outlasts the tool timeout of
 whatever asked for it, and because a blocking call is invisible exactly while
 you would want to watch it. The reviewer is handed the diff, given no tools,
 and run in a mode that answers but cannot act. `analysis` collects the answer
-along with what it cost.
+along with what it cost. A `codex` review runs without your `config.toml`, so a
+model or provider you set there does not apply to it.
 
 The sidebar shows `⊙ n` for claims held, `✉ n` for messages waiting, and `⚗` for
 reviews. That last one is the only thing in Deck that spends money with nobody
@@ -345,7 +346,9 @@ moved on. While a review runs the badge shows how many are in flight and the
 tokens they have produced; once they land it shows the total spent, and that
 figure stays so it is not lost the moment it stops moving. It is tokens during
 and dollars after because the CLI reports a cost only when a turn ends — a
-dollar figure while the review ran would sit at zero and read as free.
+dollar figure while the review ran would sit at zero and read as free. `codex`
+reports tokens only at the end and never a cost, so its reviews show a count
+while they run and the tokens they produced, as `tok`, after.
 
 ## Connecting sessions across projects
 

@@ -7,8 +7,10 @@ package agent
 import (
 	"context"
 	"fmt"
+	"io"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -29,7 +31,7 @@ type Tokens struct {
 //
 // A turn that ran and failed is a result, not an error: it has a cost, and
 // that cost is the one most worth noticing. So Failure is a field rather than
-// a returned error. RunClaude returns an error only when there is no
+// a returned error. Running one returns an error only when there is no
 // accounting at all — the process would not start, or produced nothing we can
 // read — because Go's convention tells a caller to discard the value alongside
 // an error, which would put the bill out of reach exactly when it is
@@ -39,7 +41,11 @@ type HeadlessRun struct {
 	Failure string        // why the turn produced no answer; empty on success
 	CostUSD float64       // what the turn cost, whether or not it answered
 	Tokens  Tokens        // usage, split by kind
-	Took    time.Duration // how long the turn took, as the CLI measured it
+	Took    time.Duration // how long the turn took
+
+	// Unpriced is set when the CLI reports usage and no cost, so that a zero
+	// CostUSD is not read as a free run.
+	Unpriced bool
 }
 
 // Failed reports whether the turn ran without producing an answer.
@@ -75,10 +81,23 @@ var streamArgs = []string{
 // spawned run cannot inherit credentials or the child-session marker from
 // whatever started Deck.
 func RunClaude(ctx context.Context, dir, prompt string, onUsage func(Tokens), args ...string) (HeadlessRun, error) {
-	cmd := exec.CommandContext(ctx, "claude", append(append([]string{}, streamArgs...), args...)...)
+	return runHeadless(ctx, "claude", append(append([]string{}, streamArgs...), args...), dir, prompt,
+		func(out io.Reader) (HeadlessRun, error) { return readClaudeStream(out, onUsage) })
+}
+
+// runHeadless runs a CLI for one turn, with the prompt on stdin, and has read
+// make sense of what it prints.
+func runHeadless(ctx context.Context, name string, args []string, dir, prompt string,
+	read func(io.Reader) (HeadlessRun, error)) (HeadlessRun, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
 	cmd.Env = ScrubbedEnv()
 	cmd.Stdin = strings.NewReader(prompt)
+	// A CLI installed through npm is a wrapper around the program that does the
+	// work, so stopping a run has to reach the whole group. Killing the wrapper
+	// alone leaves the turn running, and billing.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 
 	// Captured by hand because StdoutPipe rules out cmd.Output, which is what
 	// used to collect it. The CLI reports its own diagnosis here, and a bare
@@ -89,29 +108,29 @@ func RunClaude(ctx context.Context, dir, prompt string, onUsage func(Tokens), ar
 
 	out, err := cmd.StdoutPipe()
 	if err != nil {
-		return HeadlessRun{}, fmt.Errorf("claude: %w", err)
+		return HeadlessRun{}, fmt.Errorf("%s: %w", name, err)
 	}
 	if err := cmd.Start(); err != nil {
-		return HeadlessRun{}, fmt.Errorf("claude: %w", err)
+		return HeadlessRun{}, fmt.Errorf("%s: %w", name, err)
 	}
-	run, readErr := readClaudeStream(out, onUsage)
+	run, readErr := read(out)
 	waitErr := cmd.Wait()
 
 	if readErr != nil {
 		// Nothing to report but the failure, so the exit status and whatever
 		// the CLI said about it are worth more than the parse error.
 		if waitErr != nil {
-			return HeadlessRun{}, claudeFailure(waitErr, errOut.String())
+			return HeadlessRun{}, runFailure(name, waitErr, errOut.String())
 		}
 		return HeadlessRun{}, readErr
 	}
 	return run, nil
 }
 
-// claudeFailure turns a failed run into the most informative error available.
-func claudeFailure(err error, stderr string) error {
+// runFailure turns a failed run into the most informative error available.
+func runFailure(name string, err error, stderr string) error {
 	if s := strings.TrimSpace(stderr); s != "" {
-		return fmt.Errorf("claude: %s", s)
+		return fmt.Errorf("%s: %s", name, s)
 	}
-	return fmt.Errorf("claude: %w", err)
+	return fmt.Errorf("%s: %w", name, err)
 }

@@ -61,7 +61,7 @@ func (m Model) start(sess *store.Session) (tea.Model, tea.Cmd) {
 		m.coord.Register(coord.Session{
 			ID: sess.ID, ProjectID: sess.ProjectID, Project: projectLabel(m.state, sess.ProjectID),
 			Name: sess.Name, Title: sess.Title, Branch: sess.Branch, Dir: sess.Dir,
-			Isolated: sess.Isolated, BaseRef: sess.BaseRef,
+			Isolated: sess.Isolated, BaseRef: sess.BaseRef, Agent: sess.Agent,
 		})
 		// codex reports nothing before its first prompt, and may animate its
 		// pane while it waits for one, which the heuristic reads as work.
