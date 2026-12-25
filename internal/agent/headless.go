@@ -25,7 +25,7 @@ type Tokens struct {
 	CacheWrite int `json:"cache_creation_input_tokens"`
 }
 
-// ClaudeRun is what one headless turn reported.
+// HeadlessRun is what one headless turn reported.
 //
 // A turn that ran and failed is a result, not an error: it has a cost, and
 // that cost is the one most worth noticing. So Failure is a field rather than
@@ -34,7 +34,7 @@ type Tokens struct {
 // read — because Go's convention tells a caller to discard the value alongside
 // an error, which would put the bill out of reach exactly when it is
 // surprising.
-type ClaudeRun struct {
+type HeadlessRun struct {
 	Text    string        // the model's final answer, empty when it failed
 	Failure string        // why the turn produced no answer; empty on success
 	CostUSD float64       // what the turn cost, whether or not it answered
@@ -43,7 +43,7 @@ type ClaudeRun struct {
 }
 
 // Failed reports whether the turn ran without producing an answer.
-func (r ClaudeRun) Failed() bool { return r.Failure != "" }
+func (r HeadlessRun) Failed() bool { return r.Failure != "" }
 
 // streamArgs put the CLI in line-delimited mode.
 //
@@ -62,7 +62,7 @@ var streamArgs = []string{
 // onUsage, when not nil, is called with each accounting the run reports as it
 // goes, on the reading goroutine. See readClaudeStream for what actually moves.
 //
-// A turn that ends in a refusal or an API error comes back as a ClaudeRun with
+// A turn that ends in a refusal or an API error comes back as a HeadlessRun with
 // Failure set and its cost intact, not as an error. That now holds for a
 // non-zero exit status too: the result event is the accounting, so if one
 // arrived it is returned whatever the process did afterwards. Reading stdout to
@@ -74,7 +74,7 @@ var streamArgs = []string{
 // The environment is scrubbed exactly as an interactive session's is, so a
 // spawned run cannot inherit credentials or the child-session marker from
 // whatever started Deck.
-func RunClaude(ctx context.Context, dir, prompt string, onUsage func(Tokens), args ...string) (ClaudeRun, error) {
+func RunClaude(ctx context.Context, dir, prompt string, onUsage func(Tokens), args ...string) (HeadlessRun, error) {
 	cmd := exec.CommandContext(ctx, "claude", append(append([]string{}, streamArgs...), args...)...)
 	cmd.Dir = dir
 	cmd.Env = ScrubbedEnv()
@@ -89,10 +89,10 @@ func RunClaude(ctx context.Context, dir, prompt string, onUsage func(Tokens), ar
 
 	out, err := cmd.StdoutPipe()
 	if err != nil {
-		return ClaudeRun{}, fmt.Errorf("claude: %w", err)
+		return HeadlessRun{}, fmt.Errorf("claude: %w", err)
 	}
 	if err := cmd.Start(); err != nil {
-		return ClaudeRun{}, fmt.Errorf("claude: %w", err)
+		return HeadlessRun{}, fmt.Errorf("claude: %w", err)
 	}
 	run, readErr := readClaudeStream(out, onUsage)
 	waitErr := cmd.Wait()
@@ -101,9 +101,9 @@ func RunClaude(ctx context.Context, dir, prompt string, onUsage func(Tokens), ar
 		// Nothing to report but the failure, so the exit status and whatever
 		// the CLI said about it are worth more than the parse error.
 		if waitErr != nil {
-			return ClaudeRun{}, claudeFailure(waitErr, errOut.String())
+			return HeadlessRun{}, claudeFailure(waitErr, errOut.String())
 		}
-		return ClaudeRun{}, readErr
+		return HeadlessRun{}, readErr
 	}
 	return run, nil
 }

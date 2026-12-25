@@ -190,14 +190,14 @@ func TestSidebarSurvivesALoadedBadgeLine(t *testing.T) {
 func TestSidebarShowsWhatAnalysesCost(t *testing.T) {
 	release := make(chan struct{})
 	c, err := coord.Start(t.TempDir(), coord.WithReviewer(
-		func(ctx context.Context, _, _ string, onUsage func(agent.Tokens)) (agent.ClaudeRun, error) {
+		func(ctx context.Context, _, _ string, onUsage func(agent.Tokens)) (agent.HeadlessRun, error) {
 			// Reported before blocking, so the assertions below run against a
 			// review that is genuinely mid-flight. A stub that never reports
 			// leaves the live figure at zero and the badge's token path
 			// unexercised, which is how it went untested the first time.
 			onUsage(agent.Tokens{Input: 2, CacheWrite: 7954, Output: 1500})
 			<-release
-			return agent.ClaudeRun{Text: "fine", CostUSD: 0.37}, nil
+			return agent.HeadlessRun{Text: "fine", CostUSD: 0.37}, nil
 		}))
 	if err != nil {
 		t.Fatal(err)

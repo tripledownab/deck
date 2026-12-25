@@ -569,7 +569,7 @@ a permission mode that answers a question but refuses to act, so a review
 cannot become an edit. Everything it needs must therefore be in the prompt,
 which is what `TestTheQuestionReachesTheReviewer` pins.
 
-**A failed turn is a result, not an error.** `agent.ClaudeRun` carries
+**A failed turn is a result, not an error.** `agent.HeadlessRun` carries
 `Failure` as a field rather than returning a Go error, because a turn that ran
 and refused still spent money and Go's convention tells a caller to discard the
 value alongside an error. That would put the bill out of reach in the one case

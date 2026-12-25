@@ -79,11 +79,11 @@ func (e claudeEvent) usage() *Tokens {
 // A line that does not parse is skipped rather than fatal. The stream is
 // several event kinds wide and gains more over time, and refusing a run
 // because one line was unfamiliar would throw away the accounting on the next.
-func readClaudeStream(r io.Reader, onUsage func(Tokens)) (ClaudeRun, error) {
+func readClaudeStream(r io.Reader, onUsage func(Tokens)) (HeadlessRun, error) {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 0, 64<<10), maxEventLine)
 
-	var run ClaudeRun
+	var run HeadlessRun
 	var got bool
 	for sc.Scan() {
 		line := sc.Bytes()
@@ -100,7 +100,7 @@ func readClaudeStream(r io.Reader, onUsage func(Tokens)) (ClaudeRun, error) {
 		if e.Type != "result" {
 			continue
 		}
-		run = ClaudeRun{
+		run = HeadlessRun{
 			Text:    e.Result,
 			CostUSD: e.CostUSD,
 			Took:    time.Duration(e.DurationMS) * time.Millisecond,
@@ -119,13 +119,13 @@ func readClaudeStream(r io.Reader, onUsage func(Tokens)) (ClaudeRun, error) {
 	// accounting is in hand and a later oversized or unreadable line cannot
 	// take it back. Returning the error here regardless would lose the cost,
 	// the tokens and the answer of a run that had already reported all three —
-	// the exact case ClaudeRun's shape exists to prevent.
+	// the exact case HeadlessRun's shape exists to prevent.
 	if err := sc.Err(); err != nil && !got {
-		return ClaudeRun{}, fmt.Errorf("read claude output: %w", err)
+		return HeadlessRun{}, fmt.Errorf("read claude output: %w", err)
 	}
 	if !got {
 		// No result event means no accounting: whatever it spent, we cannot say.
-		return ClaudeRun{}, fmt.Errorf("claude produced no result event")
+		return HeadlessRun{}, fmt.Errorf("claude produced no result event")
 	}
 	return run, nil
 }

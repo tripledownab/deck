@@ -98,7 +98,7 @@ type Coordinator struct {
 // onUsage is called with the run's accounting as it accumulates, so a job in
 // flight can report what it is using. A reviewer that cannot report until it
 // finishes simply never calls it.
-type Reviewer func(ctx context.Context, dir, prompt string, onUsage func(agent.Tokens)) (agent.ClaudeRun, error)
+type Reviewer func(ctx context.Context, dir, prompt string, onUsage func(agent.Tokens)) (agent.HeadlessRun, error)
 
 // Option configures a Coordinator at startup.
 type Option func(*Coordinator)
@@ -126,7 +126,7 @@ func Start(notesDir string, opts ...Option) (*Coordinator, error) {
 		jobs:      map[string]*Job{},
 		spend:     map[string]float64{},
 		titles:    map[string]string{},
-		spawn: func(ctx context.Context, dir, prompt string, onUsage func(agent.Tokens)) (agent.ClaudeRun, error) {
+		spawn: func(ctx context.Context, dir, prompt string, onUsage func(agent.Tokens)) (agent.HeadlessRun, error) {
 			return agent.RunClaude(ctx, dir, prompt, onUsage, "--permission-mode", "plan")
 		},
 		status:   newStatusBoard(),
