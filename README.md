@@ -255,7 +255,8 @@ skips the question and closes.
 Sessions are isolated on purpose, which also makes them blind to each other.
 Deck runs a small MCP server so agents on the same project can see what
 their siblings are doing. Each session's agent is wired to it automatically
-(`claude` and `cathode`; anything else you wire yourself with `-agent-args`).
+(`claude`, `cathode` and `codex`; anything else you wire yourself with
+`-agent-args`).
 
 ## Choosing the agent
 
@@ -277,11 +278,13 @@ instead and keeps it for the session, once it has started. The worktree, branch
 and title stay the same. Starting `claude` in an isolated session continues the
 latest `claude` conversation in that worktree, and cathode's backend writes its
 conversations there too, so after a switch from `cathode` that may be the one
-cathode was having.
+cathode was having. Starting `codex` there continues the latest conversation
+`codex` itself had in that worktree.
 
-Only `claude` reports exact turn status, and only `claude` and `cathode` are
-handed a coordination config. Anything else runs perfectly well in a pane, with
-status inferred from output and no sibling awareness.
+Only `claude` reports exact turn status, and only `claude`, `cathode` and
+`codex` are wired to the coordination server. Anything else runs perfectly well
+in a pane, with status inferred from output and no sibling awareness. `codex`
+asks before it calls one of these tools, and its prompt can remember the answer.
 
 | Tool | What the agent gets |
 |---|---|

@@ -53,9 +53,9 @@ existed is filled in once by `store.Load`, so no reader has to guess.
 
 The list in `ui.agentChoices` is a menu, not a capability boundary. What
 differs between entries is how much Deck can say: only claude reports turn
-status through hooks, and only claude and cathode take a coordination config
-(`ui.coordArgs`), so everything else shows the activity heuristic and cannot
-see its siblings.
+status through hooks, so everything else shows the activity heuristic, and only
+claude, cathode and codex are wired to the coordination server
+(`ui.coordArgs`), so everything else cannot see its siblings.
 
 ```
 main.go            flags, state load, cwd registration, teardown after Run
@@ -376,7 +376,23 @@ Three rules the design rests on:
 
 Wiring the agent is where Deck knows most about the program it hosts
 (`ui.coordArgs`): `claude` takes `--mcp-config`, `cathode` forwards a
-second config with `-mcp`. Any other agent gets no config file at all.
+second config with `-mcp`, and `codex` takes the server's URL as a `-c`
+override, which leaves the user's own `config.toml` alone. The override adds to
+a server of the same name rather than replacing it, so codex refuses to start if
+that file defines a `deck` server that runs a command. Any other agent gets
+nothing.
+
+Resuming differs the same way (`ui.resumeArgs`): `claude --continue`, and
+`codex resume` with a conversation's id. Both choose by directory, so only an
+isolated session resumes, and each agent's own records say whether there is
+anything to resume. The id and not `--last`, because that also considers
+conversations other programs held through codex. `claude` has a transcript folder per directory. `codex`
+files transcripts by day and names the directory inside each, so
+`codexConversation` reads them, newest first and no older than the session. The
+pane asks on every frame, so each file is opened once and its origin kept
+(`codexOrigins`).
+`TestLiveCodexSeesSiblingsAndResumes` proves both halves against the real CLI:
+`DECK_LIVE=1 go test -run TestLiveCodex ./internal/ui/`.
 
 Starting one also names what ran (`ui/agentinfo.go`). The footer gives the file
 the agent ran, `Runner.Path`, which is `exec.Cmd`'s own answer rather than a
@@ -1035,13 +1051,12 @@ session that has not run this time starts straight away, as it always did;
 its `e` form switches the agent ahead of a start. The list's rows are the
 Agent field's own choices (`agentField`), so the form and the list cannot
 offer different programs. The hint promises a resumed conversation only when one is coming:
-`willResume` is the one predicate `agentArgsFor` reads to decide
-`--continue`, so the sentence and the argv cannot disagree.
+`willResume` and `agentArgsFor` both read `resumeArgs`, so the sentence and the
+argv cannot disagree.
 
-`willResume` is agent-aware for the same reason `coordArgs` is. `--continue`
-is claude's flag, and `dirHasHistory` reads claude's transcript directory, so
-a worktree claude once used would otherwise hand the flag to whatever ran
-there next and have the pane promise a resume that cannot happen.
+`resumeArgs` is agent-aware for the same reason `coordArgs` is. Each agent has
+its own flag and its own transcripts, so a worktree one agent used would
+otherwise have the pane promise the next one a resume that cannot happen.
 
 Deck does **not** restart the process by itself. An agent that exited on
 purpose should stay exited, and one that is crashing would be respawned twenty
@@ -1093,7 +1108,7 @@ already answer.
 - Dashboard tabs beyond Overview and Sessions. The reference portal shows Wiki,
   Tasks, Catalog, PRs, and more; those are views onto a service catalog a local
   tool cannot fill, so they are left out rather than drawn empty.
-- `--continue` for non-isolated sessions. See `agentArgsFor`: a shared project
+- Resuming for non-isolated sessions. See `agentArgsFor`: a shared project
   directory may have been last used by another tool, and resuming someone
   else's conversation silently is worse than starting fresh.
 - **Pushing work to a session that already exists.** Deck writes to a pane only

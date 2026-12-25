@@ -6,6 +6,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/tripledownab/deck/internal/store"
 )
@@ -14,8 +15,8 @@ import (
 //
 // The flag differs per agent, which is the one place Deck knows anything
 // about the program it hosts: claude takes --mcp-config, cathode forwards a
-// second config with -mcp. Anything else gets nothing, and the config path is
-// reported so it can be wired by hand through -agent-args.
+// second config with -mcp, and codex takes the server's URL as a -c override
+// and needs no file. Anything else gets nothing.
 func (m Model) coordArgs(sess *store.Session) []string {
 	if m.coord == nil {
 		return nil
@@ -28,6 +29,8 @@ func (m Model) coordArgs(sess *store.Session) []string {
 		flag = "--mcp-config"
 	case "cathode":
 		flag = "-mcp"
+	case "codex":
+		return []string{"-c", m.coord.CodexMCPOverride(sess.ID)}
 	default:
 		return nil
 	}
@@ -57,41 +60,56 @@ func (m Model) coordArgs(sess *store.Session) []string {
 	return args
 }
 
-// agentArgsFor decides whether to resume the agent's own prior conversation.
-//
-// claude --continue resumes the most recent session recorded for the working
-// directory. For an isolated session that directory is a worktree only this
-// session ever used, so continuing is exactly right. For a session running in
-// the project directory it is not: another tool, or another Deck session,
-// may have been the last to run there, and we would silently attach to
-// someone else's conversation. Those always start fresh.
+// agentArgsFor builds the whole argv: the user's own arguments, the
+// coordination config, then the resume. The resume goes last because codex's is
+// a subcommand, and is left out when the user's arguments already hold one,
+// because codex refuses to start on two.
 func (m Model) agentArgsFor(sess *store.Session) []string {
 	args := append([]string(nil), m.agentArgs...)
 	args = append(args, m.coordArgs(sess)...)
-	if willResume(sess) {
-		args = append(args, "--continue")
+	if slices.Contains(m.agentArgs, "resume") {
+		return args
 	}
-	return args
+	return append(args, resumeArgs(sess)...)
+}
+
+// resumeArgs asks the agent to pick up its own prior conversation, or is empty
+// when there is none to pick up.
+//
+// For an isolated session the directory is a worktree only this session ever
+// used, so continuing the latest conversation recorded there is exactly right.
+// For a session running in the project directory it is not: another tool, or
+// another Deck session, may have been the last to run there, and we would
+// silently attach to someone else's conversation. Those always start fresh.
+//
+// Each agent is asked about its own records. A worktree one agent used would
+// otherwise make the next one claim a resume it cannot perform. cathode keeps
+// its own session picker and needs nothing from us.
+func resumeArgs(sess *store.Session) []string {
+	if !sess.Isolated {
+		return nil
+	}
+	switch filepath.Base(sess.Agent) {
+	case "claude":
+		if dirHasHistory(sess.Dir) {
+			return []string{"--continue"}
+		}
+	case "codex":
+		// By id and not --last, which also considers conversations other
+		// programs held through codex, and could pick one Deck did not find.
+		if id := codexConversation(sess.Dir, sess.CreatedAt); id != "" {
+			return []string{"resume", id}
+		}
+	}
+	return nil
 }
 
 // willResume reports whether starting sess picks its conversation back up.
 //
-// The pane promises this to the user and agentArgsFor delivers it, so the two
-// read one predicate rather than each testing the same pair of conditions. A
-// hint that says "resume" where no --continue is passed is worse than no hint.
-func willResume(sess *store.Session) bool {
-	// --continue belongs to claude. coordArgs switches on the agent for the
-	// same reason: Deck knows nothing about the program it hosts beyond the
-	// few places it must. Handing a claude flag to codex is argv noise at
-	// best, and dirHasHistory reads claude's transcript directory, so a
-	// worktree claude once used would otherwise make every later agent claim
-	// a resume it cannot perform. cathode keeps its own session picker and
-	// needs nothing from us.
-	if filepath.Base(sess.Agent) != "claude" {
-		return false
-	}
-	return sess.Isolated && dirHasHistory(sess.Dir)
-}
+// The pane promises this to the user and agentArgsFor delivers it, so both read
+// resumeArgs. A hint that says "resume" where no resume is asked for is worse
+// than no hint.
+func willResume(sess *store.Session) bool { return len(resumeArgs(sess)) > 0 }
 
 // dirHasHistory reports whether claude has a transcript for a directory. It
 // is a hint for --continue, so a missing or unreadable state directory simply
