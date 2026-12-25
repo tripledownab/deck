@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/tripledownab/deck/internal/coord"
 	"github.com/tripledownab/deck/internal/store"
 )
 
@@ -15,8 +16,8 @@ import (
 //
 // The flag differs per agent, which is the one place Deck knows anything
 // about the program it hosts: claude takes --mcp-config, cathode forwards a
-// second config with -mcp, and codex takes the server's URL as a -c override
-// and needs no file. Anything else gets nothing.
+// second config with -mcp, and codex takes the server's URL and its hooks as -c
+// overrides and needs no file. Anything else gets nothing.
 func (m Model) coordArgs(sess *store.Session) []string {
 	if m.coord == nil {
 		return nil
@@ -30,7 +31,7 @@ func (m Model) coordArgs(sess *store.Session) []string {
 	case "cathode":
 		flag = "-mcp"
 	case "codex":
-		return []string{"-c", m.coord.CodexMCPOverride(sess.ID)}
+		return append([]string{"-c", m.coord.CodexMCPOverride(sess.ID)}, coord.CodexHookArgs()...)
 	default:
 		return nil
 	}
@@ -48,7 +49,7 @@ func (m Model) coordArgs(sess *store.Session) []string {
 	}
 	args := []string{flag, mcpPath}
 
-	// Status hooks are claude-only. cathode spawns its own claude with its own
+	// cathode gets no status hooks. It spawns its own claude with its own
 	// argv, so a --settings we passed to cathode would never reach the process
 	// the hooks describe; those sessions keep the activity heuristic.
 	if flag == "--mcp-config" {
@@ -58,6 +59,15 @@ func (m Model) coordArgs(sess *store.Session) []string {
 		}
 	}
 	return args
+}
+
+// coordEnv is what coordArgs cannot say in an argument: where codex's hooks
+// report. See coord.CodexHookArgs for why it is not in the hooks themselves.
+func (m Model) coordEnv(sess *store.Session) []string {
+	if m.coord == nil || filepath.Base(sess.Agent) != "codex" {
+		return nil
+	}
+	return []string{m.coord.CodexHookEnv(sess.ID)}
 }
 
 // agentArgsFor builds the whole argv: the user's own arguments, the

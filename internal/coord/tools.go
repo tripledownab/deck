@@ -74,10 +74,10 @@ func toolSchemas() []map[string]any {
 		{
 			"name": "message",
 			"description": "Send a message to another agent on this project, or to all of " +
-				"them. A claude session reads it at its next tool result, at the end of its " +
-				"turn, or when its next turn starts if it is idle, and a message arriving as " +
-				"its turn ends keeps it working until it has read it. Other agents collect " +
-				"it with the inbox tool.",
+				"them. A claude or codex session learns of it at its next tool result, at the " +
+				"end of its turn, or when its next turn starts if it is idle, and a message " +
+				"arriving as its turn ends keeps it working. Other agents collect it with the " +
+				"inbox tool.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{

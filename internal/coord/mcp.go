@@ -55,16 +55,19 @@ func (s *server) urlFor(sessionID string) string { return s.base + "/mcp/" + ses
 // hookURL is the endpoint one hook posts to. The kind is the last segment, so
 // the event's meaning travels in the URL and the body is never parsed.
 func (s *server) hookURL(sessionID, kind string) string {
-	return s.base + "/hooks/" + sessionID + "/" + kind
+	return s.hooksURL(sessionID) + "/" + kind
 }
+
+func (s *server) hooksURL(sessionID string) string { return s.base + "/hooks/" + sessionID }
 
 // handleHook records a reported state, and hands over waiting mail.
 //
-// A hook's reply is a decision. Three of the five events Deck registers act on
-// one: UserPromptSubmit can block the prompt and erase it, PostToolBatch can
-// stop the agentic loop, and Stop can refuse to let the turn end. So the reply
-// is empty unless there is mail, and mail never travels as a decision or a
-// block. On Stop it does continue the turn, which is the point. See deliver.
+// A hook's reply is a decision. Most events Deck registers act on one:
+// UserPromptSubmit can block the prompt and erase it, PostToolBatch can stop
+// the agentic loop, and Stop can refuse to let the turn end. So the reply is
+// empty unless there is mail, and mail never travels as a decision or a block.
+// On Stop it does continue the turn, which is the point. See deliver, and
+// announce for codex.
 //
 // The body is read only for what decides delivery. A body that does not parse
 // still reports its state, and hands no mail over.
@@ -87,7 +90,11 @@ func (s *server) handleHook(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		route.event = ""
 	}
-	reply := s.c.deliver(sessionID, route, in)
+	answer := s.c.deliver
+	if route.codex {
+		answer = s.c.announce
+	}
+	reply := answer(sessionID, route, in)
 	if reply == nil {
 		w.WriteHeader(http.StatusOK)
 		return

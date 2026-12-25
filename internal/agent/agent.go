@@ -38,6 +38,7 @@ const scrollbackLines = 10000
 type Config struct {
 	Command string   // executable, e.g. "claude"
 	Args    []string // arguments, e.g. ["--permission-mode", "plan"]
+	Env     []string // variables to add, as NAME=value
 	Dir     string   // working directory: the session's worktree or repo
 	Width   int      // initial pane width in cells
 	Height  int      // initial pane height in cells
@@ -114,7 +115,7 @@ func Start(cfg Config) (*Runner, error) {
 	cmd.Dir = cfg.Dir
 	// TERM tells the agent what it may emit; it must match what the emulator
 	// below can parse. COLORTERM unlocks 24-bit colour in most TUIs.
-	cmd.Env = append(ScrubbedEnv(), "TERM=xterm-256color", "COLORTERM=truecolor")
+	cmd.Env = append(append(ScrubbedEnv(), cfg.Env...), "TERM=xterm-256color", "COLORTERM=truecolor")
 
 	ptmx, err := pty.StartWithSize(cmd, &pty.Winsize{
 		Rows: uint16(cfg.Height),

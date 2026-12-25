@@ -1,6 +1,6 @@
 package coord
 
-// Reported session state, from Claude Code hooks rather than guessed from PTY
+// Reported session state, from the agent's hooks rather than guessed from PTY
 // output.
 
 import (
@@ -48,6 +48,7 @@ func (s State) String() string {
 type hookRoute struct {
 	state State
 	event string
+	codex bool // answered by announce, which hands no mail over
 }
 
 // hookPaths map the last URL segment a hook posts to onto its route.
@@ -64,10 +65,15 @@ type hookRoute struct {
 // Notification share "waiting" and never carry mail: a turn that died and an
 // agent blocked on a person are not moments to hand it something new.
 var hookPaths = map[string]hookRoute{
-	"prompt":  {StateWorking, "UserPromptSubmit"},
-	"batch":   {StateWorking, "PostToolBatch"},
-	"stop":    {StateIdle, "Stop"},
-	"waiting": {StateWaiting, ""},
+	"prompt":  {state: StateWorking, event: "UserPromptSubmit"},
+	"batch":   {state: StateWorking, event: "PostToolBatch"},
+	"stop":    {state: StateIdle, event: "Stop"},
+	"waiting": {state: StateWaiting},
+	// codex only; see codexHooks.
+	"codex-prompt":    {state: StateWorking, event: "UserPromptSubmit", codex: true},
+	"codex-tool":      {state: StateWorking, event: "PostToolUse", codex: true},
+	"codex-stop":      {state: StateIdle, event: "Stop", codex: true},
+	"codex-interrupt": {state: StateIdle, codex: true},
 }
 
 // statusBoard holds the last reported state per session.
@@ -101,11 +107,7 @@ func (b *statusBoard) clear(sessionID string) {
 
 // Report records a state as if a hook had posted it.
 //
-// It exists for tests in other packages: ui.TestStatusOfPrefersTruthOverGuess
-// has to put a session into "waiting" without a real agent to raise a
-// permission prompt, and the hook endpoint that would otherwise do it is
-// unexported. This was briefly deleted for having no consumer — the consumer
-// was a test that had not been written yet.
+// ui.start needs it: codex reports nothing until its first prompt.
 func (c *Coordinator) Report(sessionID string, s State) {
 	c.status.set(sessionID, s)
 }

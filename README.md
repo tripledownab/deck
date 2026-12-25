@@ -281,10 +281,11 @@ conversations there too, so after a switch from `cathode` that may be the one
 cathode was having. Starting `codex` there continues the latest conversation
 `codex` itself had in that worktree.
 
-Only `claude` reports exact turn status, and only `claude`, `cathode` and
-`codex` are wired to the coordination server. Anything else runs perfectly well
-in a pane, with status inferred from output and no sibling awareness. `codex`
-asks before it calls one of these tools, and its prompt can remember the answer.
+Only `claude`, and `codex` once you trust Deck's hooks in it, report turn status,
+and only `claude`, `cathode` and `codex` are wired to the coordination server.
+Anything else runs perfectly well in a pane, with status inferred from output
+and no sibling awareness. `codex` may ask before it calls one of these tools, and its prompt
+can remember the answer.
 
 | Tool | What the agent gets |
 |---|---|
@@ -315,6 +316,10 @@ turn starts, after each batch of tool calls, and when the turn ends. A message
 that arrives at the end of a turn keeps the agent working until it has read it.
 Each delivery shows a line in the pane naming who wrote, because the messages
 themselves go into the agent's context and not into the chat.
+
+A `codex` session is told at the same moments that messages wait, and reads them
+with `inbox`. Deck does not hand it the text, because `codex` gives what a hook
+says more authority than another agent's words should have.
 
 An idle session reads its mail when its next turn starts, and the sidebar shows
 `✉ n` until then. Mail too long to hand over in one go waits in the inbox, and
@@ -374,6 +379,16 @@ Registering fewer of them costs a wrong dot. A turn boundary is not always one
 event, and some transitions are visible only through a later event rather than
 one of their own, so too small a set leaves a session reporting a state that
 never clears.
+
+A `codex` session reports through hooks too, passed as `-c` overrides for that
+run: `UserPromptSubmit` and `PostToolUse` open a turn, `Stop` and `Interrupt`
+close one, and `PermissionRequest` means a human is wanted. `codex` runs no hook
+you have not reviewed, so the first start says **Hooks need review**. Trust
+them there and it does not ask again unless Deck's hooks change. **Trust all**
+also trusts any other hook on the list, such as one the repository brought, so
+review the list first if it holds more than Deck's.
+Until you trust them the session reads `Idle` whatever it is doing. The hooks
+need `curl`.
 
 `Needs you` clears when the approved tool *finishes* rather than when you
 approve it, so a long tool call still reads `Needs you` while it runs.
@@ -451,8 +466,8 @@ sessions/<id>.mcp.json      generated coordination config per session
 - **Claude Code asks you to trust each new worktree.** A fresh worktree is a
   new folder, so the trust prompt appears once per isolated session. Press `1`
   then `↵`. Deck does not pre-approve folders on your behalf.
-- **Status is a heuristic for agents that do not report.** `claude` sessions
-  report real turn boundaries through hooks (see **Status** below). Anything
+- **Status is a heuristic for agents that do not report.** `claude` and `codex`
+  report real turn boundaries through hooks (see **Status** above). Anything
   else — `cathode`, or a custom agent — falls back to "printed something in the
   last 900ms", which is wrong exactly when an agent thinks quietly.
 

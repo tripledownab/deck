@@ -5,6 +5,8 @@ package ui
 // releasing it when it goes away.
 
 import (
+	"path/filepath"
+
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/tripledownab/deck/internal/agent"
@@ -39,6 +41,7 @@ func (m Model) start(sess *store.Session) (tea.Model, tea.Cmd) {
 	r, err := agent.Start(agent.Config{
 		Command: sess.Agent,
 		Args:    m.agentArgsFor(sess),
+		Env:     m.coordEnv(sess),
 		Dir:     sess.Dir,
 		Width:   w,
 		Height:  h,
@@ -60,6 +63,11 @@ func (m Model) start(sess *store.Session) (tea.Model, tea.Cmd) {
 			Name: sess.Name, Title: sess.Title, Branch: sess.Branch, Dir: sess.Dir,
 			Isolated: sess.Isolated, BaseRef: sess.BaseRef,
 		})
+		// codex reports nothing before its first prompt, and may animate its
+		// pane while it waits for one, which the heuristic reads as work.
+		if filepath.Base(sess.Agent) == "codex" {
+			m.coord.Report(sess.ID, coord.StateIdle)
+		}
 	}
 	return m, announce
 }
