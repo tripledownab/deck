@@ -59,7 +59,7 @@ func (m Model) sessionCard(sess *store.Session, active bool, width int, label st
 
 	// Claims and waiting mail are the two things about a sibling worth seeing
 	// at a glance: one shows two agents in the same files, the other shows a
-	// message nobody has read. A claude session is handed its mail at its
+	// message nobody has read. A claude or codex session hears of its mail at its
 	// next turn boundary, but an idle one has none coming, and any other agent
 	// sees mail only when it asks.
 	// Mail first, because the line truncates from the right and the two

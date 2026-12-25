@@ -33,8 +33,8 @@ const maxInbox = 50
 // pane would corrupt the input of an agent mid-turn, and submitting on its
 // behalf would put one agent's text into another's prompt as if a person had
 // typed it. A claude session is handed its mail through the hooks it already
-// calls (deliver), at the moments its turn can take new context. Any other
-// agent collects it, which is why every tool result carries an unread count.
+// calls (deliver), at the moments its turn can take new context, and a codex
+// session is told there that it has some (announce). Any other agent collects it, which is why every tool result carries an unread count.
 func (c *Coordinator) Send(fromID, to, text string) ([]string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()

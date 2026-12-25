@@ -44,10 +44,11 @@ type Session struct {
 
 // Coordinator holds the live picture and serves it over MCP.
 type Coordinator struct {
-	mu       sync.Mutex
-	sessions map[string]Session   // by session id
-	claims   map[string][]Claim   // by session id
-	inbox    map[string][]Message // by recipient session id
+	mu        sync.Mutex
+	sessions  map[string]Session   // by session id
+	claims    map[string][]Claim   // by session id
+	inbox     map[string][]Message // by recipient session id
+	announced map[string]int       // mail each codex session has been told of; see announce
 
 	// noteLines counts what is on disk per project, so compaction does not
 	// re-read the file on every append.
@@ -119,6 +120,7 @@ func Start(notesDir string, opts ...Option) (*Coordinator, error) {
 		sessions:  map[string]Session{},
 		claims:    map[string][]Claim{},
 		inbox:     map[string][]Message{},
+		announced: map[string]int{},
 		noteLines: map[string]int{},
 		peers:     map[string]map[string]bool{},
 		jobs:      map[string]*Job{},

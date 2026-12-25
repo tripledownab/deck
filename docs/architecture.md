@@ -52,9 +52,9 @@ name a program the form does not list. A session recorded before the field
 existed is filled in once by `store.Load`, so no reader has to guess.
 
 The list in `ui.agentChoices` is a menu, not a capability boundary. What
-differs between entries is how much Deck can say: only claude reports turn
-status through hooks, so everything else shows the activity heuristic, and only
-claude, cathode and codex are wired to the coordination server
+differs between entries is how much Deck can say: only claude and codex report
+turn status through hooks, so everything else shows the activity heuristic, and
+only claude, cathode and codex are wired to the coordination server
 (`ui.coordArgs`), so everything else cannot see its siblings.
 
 ```
@@ -153,6 +153,22 @@ only through a later event rather than one of their own, so too small a set
 reports states that never clear. Check the current event table in Claude Code's
 own hooks documentation before changing the set — it is more current than any
 summary here.
+
+`codex` posts to the same endpoint (`coord.CodexHookArgs`). It has no http hook,
+so each one is a `curl` command, and it runs none the user has not reviewed. It
+remembers the review by a hash of the hook, so the command never varies and the
+session's address travels in the environment (`agent.Config.Env`). Do not pass
+`--dangerously-bypass-hook-trust` to skip the question: that flag also runs the
+hooks a repository brings with it. `codex` reports nothing before its first
+prompt and may animate its pane until then, so `ui.start` reports it idle. With
+the hooks refused, that report is never replaced.
+It has `Interrupt`, which claude does not, and nothing like `StopFailure`: a
+turn that dies on an API error is cleared by the silent pane, below.
+
+Two codex states are approximate. `PermissionRequest` comes before codex's own
+approval reviewer, so a session set to use it can read "Needs you" while nobody
+is asked. And no hook is registered for a question codex asks in plan mode, so
+that reads as working.
 
 **Not every turn-end is observable**, so one case cannot be fixed by
 registering the right hook. `ui.staleWorkingReport` is the answer: a pane
@@ -350,6 +366,14 @@ Three rules the design rests on:
    and the state stays Working. `TestLiveClaudeReadsMailWithoutAsking` is the
    only test that proves claude accepts the reply.
 
+   A `codex` session is told that mail waits and is never handed it
+   (`announce`). codex gives hook context the role of its developer, and `Stop`
+   continues a turn only through a block, whose reason arrives as a prompt from
+   the user. Another agent's text is owed neither, so a notice holds a count and
+   no message or sender, and the agent reads them with `inbox`. Leaving the mail
+   in the box also means none is lost to `/review`, which runs the session's
+   hooks in a conversation of its own without saying so.
+
    This gives up something the pull design had. The agent no longer chooses
    to read another agent's text: it arrives in context, and the context
    itself shows in no chat line. The `systemMessage` is what keeps the person
@@ -368,19 +392,19 @@ Three rules the design rests on:
    becomes a file the agent is not asked to read.
 
    Gaps remain. An idle session fires no hook, so it reads its mail when its
-   next turn starts. Any agent but `claude` collects with `inbox`. Both are
-   covered by the unread count on every other tool result (`withHint`) and
+   next turn starts. Any agent but `claude` and `codex` collects with `inbox`.
+   Both are covered by the unread count on every other tool result (`withHint`) and
    `✉ n` in the sidebar. A reply lost on the way is not covered: the mail was
    taken from the box before the reply was written, and nothing confirms
    claude read it.
 
 Wiring the agent is where Deck knows most about the program it hosts
 (`ui.coordArgs`): `claude` takes `--mcp-config`, `cathode` forwards a
-second config with `-mcp`, and `codex` takes the server's URL as a `-c`
-override, which leaves the user's own `config.toml` alone. The override adds to
-a server of the same name rather than replacing it, so codex refuses to start if
-that file defines a `deck` server that runs a command. Any other agent gets
-nothing.
+second config with `-mcp`, and `codex` takes the server's URL and its hooks as
+`-c` overrides, so Deck never writes to the user's own `config.toml`. The URL
+adds to a server of the same name rather than replacing it, so codex refuses to
+start if that file defines a `deck` server that runs a command. Any other agent
+gets nothing.
 
 Resuming differs the same way (`ui.resumeArgs`): `claude --continue`, and
 `codex resume` with a conversation's id. Both choose by directory, so only an
@@ -391,8 +415,8 @@ files transcripts by day and names the directory inside each, so
 `codexConversation` reads them, newest first and no older than the session. The
 pane asks on every frame, so each file is opened once and its origin kept
 (`codexOrigins`).
-`TestLiveCodexSeesSiblingsAndResumes` proves both halves against the real CLI:
-`DECK_LIVE=1 go test -run TestLiveCodex ./internal/ui/`.
+The `TestLiveCodex` tests prove wiring, resume, status and mail against the real
+CLI: `DECK_LIVE=1 go test -run TestLiveCodex ./internal/ui/`.
 
 Starting one also names what ran (`ui/agentinfo.go`). The footer gives the file
 the agent ran, `Runner.Path`, which is `exec.Cmd`'s own answer rather than a

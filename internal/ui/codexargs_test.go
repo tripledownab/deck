@@ -92,10 +92,14 @@ func TestCodexArgs(t *testing.T) {
 	m := Model{coord: c, agentArgs: []string{"--search"}}
 
 	fresh := m.agentArgsFor(&sess)
-	if len(fresh) != 3 || fresh[0] != "--search" || fresh[1] != "-c" ||
+	if len(fresh) < 3 || fresh[0] != "--search" || fresh[1] != "-c" ||
 		!strings.HasPrefix(fresh[2], `mcp_servers.deck.url="http://127.0.0.1:`) ||
 		!strings.HasSuffix(fresh[2], `/mcp/s1"`) {
 		t.Errorf("args = %q", fresh)
+	}
+
+	if !slices.Equal(fresh[3:], coord.CodexHookArgs()) {
+		t.Errorf("args after the server are %q, want the hooks", fresh[3:])
 	}
 
 	id := writeRollout(t, home, sess.Dir, `"cli"`, time.Now())
@@ -105,8 +109,8 @@ func TestCodexArgs(t *testing.T) {
 
 	// codex refuses two resumes, so the user's own one stands alone.
 	m.agentArgs = []string{"resume", "--last"}
-	if got := m.agentArgsFor(&sess); len(got) != 4 || got[2] != "-c" {
-		t.Errorf("args = %q, want the user's resume and the override only", got)
+	if got, want := m.agentArgsFor(&sess), append([]string{"resume", "--last"}, fresh[1:]...); !slices.Equal(got, want) {
+		t.Errorf("args = %q, want %q", got, want)
 	}
 }
 
@@ -141,5 +145,42 @@ func TestCodexTranscriptReadWhileBeingWritten(t *testing.T) {
 	}
 	if codexOriginOf(path).ID != "a" {
 		t.Error("the finished line was not read")
+	}
+}
+
+// TestCodexStartsIdleAndWired covers what start adds around the argv: codex
+// reports nothing before its first prompt, so Deck says it is idle, and the
+// hooks find their address in the environment.
+func TestCodexStartsIdleAndWired(t *testing.T) {
+	fakeBin(t, map[string]string{"codex": "#!/bin/sh\necho \"at=$DECK_HOOKS_URL\"\nexec /bin/sleep 30\n"})
+	st := &store.State{}
+	p := st.AddProject(store.Project{Name: "demo", Path: t.TempDir()})
+	sess := st.AddSession(store.Session{ProjectID: p.ID, Name: "s", Agent: "codex", Dir: t.TempDir()})
+	c, err := coord.Start(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	m := sized(New(st, "codex", nil), 160, 30)
+	m.coord = c
+	t.Cleanup(func() { m.Close() })
+
+	next, _ := m.start(sess)
+	m = next.(Model)
+	if m.fault != nil {
+		t.Fatal(m.fault)
+	}
+	if got, ok := c.StateOf(sess.ID); !ok || got != coord.StateIdle {
+		t.Errorf("state = %v, reported %v; want Idle", got, ok)
+	}
+	want := "/hooks/" + sess.ID
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		screen := strings.Join(m.runners[sess.ID].Render(false, nil, nil), "")
+		if strings.Contains(screen, "at=http://127.0.0.1:") && strings.Contains(screen, want) {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the agent was not given its hook address:\n%s", screen)
+		}
 	}
 }

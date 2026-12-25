@@ -105,6 +105,7 @@ func (c *Coordinator) Unregister(id string) {
 	delete(c.sessions, id)
 	delete(c.claims, id)
 	delete(c.inbox, id)
+	delete(c.announced, id)
 	delete(c.spend, id)
 	for jid, j := range c.jobs {
 		if j.From == id {
