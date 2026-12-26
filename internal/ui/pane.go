@@ -29,6 +29,12 @@ func (m Model) renderPane(width, height int) string {
 			"Press n to open one, or ^g d for the dashboard."))
 	}
 
+	if h := m.handoffs[sess.ID]; h != nil {
+		return border.Render(m.placeholder(width, height,
+			h.from+" is writing a handoff note for "+h.to+".",
+			"↵ starts "+h.to+" without the note · x cancels the switch"))
+	}
+
 	r := m.runners[sess.ID]
 	// ↵ cannot start an agent in a directory that is not there, so both hints
 	// below would send the user into an error. x is the way out of this state.

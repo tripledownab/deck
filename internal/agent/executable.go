@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Path is the file the agent runs. See Runner.path.
@@ -20,6 +21,9 @@ func (r *Runner) Path() string { return r.path }
 // own record says what its next start runs, which a switch can change while
 // this process is still the one in the pane.
 func (r *Runner) Command() string { return r.cfg.Command }
+
+// Started is when the process was started.
+func (r *Runner) Started() time.Time { return r.started }
 
 // checkCommandFile refuses a command named by path that is missing or a
 // directory, with that reason. exec would refuse it too, but at fork as

@@ -10,25 +10,29 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"time"
 )
 
-// codexReviewArgs run a turn that can answer and do nothing else.
+// codexAnswerArgs run a turn that can answer and change nothing.
 //
 // codex has no mode that refuses tools, so they are removed one by one, and
 // the read-only sandbox with approvals off stops a write by what is left. The
 // user's config is skipped because the MCP servers in it can act outside any
 // sandbox; that skips their choice of model and provider too. A codex too old
 // for one of these refuses to start, which is the right way round.
-var codexReviewArgs = []string{
+var codexAnswerArgs = []string{
 	"exec", "--json", "--ephemeral", "--skip-git-repo-check",
 	"--ignore-user-config", "--ignore-rules",
 	"--sandbox", "read-only", "-c", `approval_policy="never"`, "-c", `web_search="disabled"`,
 	"--disable", "shell_tool", "--disable", "hooks", "--disable", "apps", "--disable", "plugins",
 	"--disable", "browser_use", "--disable", "computer_use", "--disable", "image_generation",
-	"--disable", "view_image", "--disable", "goals", "--no-subagents",
-	"-", // the prompt is on stdin
+	"--disable", "view_image", "--disable", "goals",
 }
+
+// codexReviewArgs also take subagents away, which codex allows only for a new
+// conversation. The prompt is on stdin.
+var codexReviewArgs = append(slices.Clone(codexAnswerArgs), "--no-subagents", "-")
 
 // RunCodexReview runs one codex turn that can only answer. It reports failure
 // as RunClaude does. There is no onUsage: codex says what a turn used only when

@@ -356,7 +356,7 @@ func TestRenameSessionKeepsTheSameSession(t *testing.T) {
 	})
 
 	m := New(st, "bash", nil)
-	m.form = editSessionForm(first)
+	m.form = editSessionForm(first, first.Agent)
 	m.listIx = 1 // the cursor moves after the form opens
 
 	next, _ := m.editSession(m.form.subject, "rewrite the lexer", first.Agent)
@@ -537,7 +537,7 @@ func TestRenameInTheSessionView(t *testing.T) {
 // opens on the session's own, so saving a new title changes nothing else.
 func TestEditSessionFormPrefillsTheTitle(t *testing.T) {
 	sess := &store.Session{ID: "s1", Name: "swift-otter-aaaa", Title: "wire up the parser", Agent: "cathode"}
-	f := editSessionForm(sess)
+	f := editSessionForm(sess, sess.Agent)
 
 	if f.subject != "s1" {
 		t.Errorf("subject = %q, want the session id", f.subject)

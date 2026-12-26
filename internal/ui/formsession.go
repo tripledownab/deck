@@ -96,7 +96,7 @@ const (
 // The generated name is in the heading rather than in a field: it says which
 // row this form was opened on, which the title alone cannot once it is being
 // replaced.
-func editSessionForm(sess *store.Session) *form {
+func editSessionForm(sess *store.Session, next string) *form {
 	f := &form{
 		kind:    formEditSession,
 		title:   "Edit " + sess.Name,
@@ -104,7 +104,7 @@ func editSessionForm(sess *store.Session) *form {
 		subject: sess.ID,
 		fields: []field{
 			titleField(sess.Title),
-			agentField(sess.Agent, "Takes effect the next time this session's agent starts."),
+			agentField(next, "Takes effect the next time this session's agent starts."),
 		},
 	}
 	f.focus(editSessionFieldTitle)

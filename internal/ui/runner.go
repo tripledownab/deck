@@ -23,6 +23,9 @@ func (m Model) attach() (tea.Model, tea.Cmd) {
 	if sess == nil {
 		return m, nil
 	}
+	if m.handoffs[sess.ID] != nil {
+		return m, nil // it starts when its note is there
+	}
 	if r, ok := m.runners[sess.ID]; ok {
 		if r.Status() == agent.Exited {
 			return m.openAgentPicker(sess)
@@ -31,16 +34,16 @@ func (m Model) attach() (tea.Model, tea.Cmd) {
 		m.screen = screenSession
 		return m, nil
 	}
-	return m.start(sess)
+	return m.launch(sess, sess.Agent)
 }
 
 // start runs a session's agent and hands it the keyboard. An exited runner in
-// its place is replaced.
-func (m Model) start(sess *store.Session) (tea.Model, tea.Cmd) {
+// its place is replaced. opening is the agent's first prompt, or "" for none.
+func (m Model) start(sess *store.Session, opening string) (tea.Model, tea.Cmd) {
 	w, h := m.paneSize()
 	r, err := agent.Start(agent.Config{
 		Command: sess.Agent,
-		Args:    m.agentArgsFor(sess),
+		Args:    append(m.agentArgsFor(sess), openingArgs(opening)...),
 		Env:     m.coordEnv(sess),
 		Dir:     sess.Dir,
 		Width:   w,
@@ -50,7 +53,7 @@ func (m Model) start(sess *store.Session) (tea.Model, tea.Cmd) {
 		m.fault = err
 		return m, nil
 	}
-	m.runners[sess.ID] = r
+	m.runners[sess.ID], m.ranSince[sess.ID] = r, agentRun{sess.Dir, r.Started()}
 	m.attached = true
 	m.screen = screenSession
 	announce := m.announceStart(r.Path(), sess.Agent, sess.Dir)
@@ -79,6 +82,7 @@ func (m Model) start(sess *store.Session) (tea.Model, tea.Cmd) {
 // by a process that has exited is worse than no claim. Stopping a session that
 // was not running is not an error, so the coordinator is told either way.
 func (m *Model) stopRunner(sessionID string) {
+	m.dropHandoff(sessionID)
 	if r, ok := m.runners[sessionID]; ok {
 		r.Stop()
 		delete(m.runners, sessionID)
