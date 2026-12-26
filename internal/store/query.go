@@ -37,17 +37,33 @@ type Session struct {
 	// derived: the branch it came from moves on, and by the time anyone asks
 	// what this session changed, comparing against that branch's tip would
 	// attribute everyone else's work to it too.
-	BaseRef   string    `json:"base_ref,omitempty"`
-	Dir       string    `json:"dir"`
-	Isolated  bool      `json:"isolated"`
-	Agent     string    `json:"agent"`
-	CreatedAt time.Time `json:"created_at"`
+	BaseRef  string `json:"base_ref,omitempty"`
+	Dir      string `json:"dir"`
+	Isolated bool   `json:"isolated"`
+	Agent    string `json:"agent"`
+	// SwitchedFrom is the agent that last ran here, while a switch to Agent
+	// waits for its first start. That start hands the conversation over.
+	SwitchedFrom string    `json:"switched_from,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
 	// Order places the session in its project's list, lowest first. A new
 	// session takes its negated creation time (orderFor), which is below the
 	// value of every session created before it by the clock, so it lands first
 	// as newest-first always did. Moving one only permutes the values a
 	// project's sessions already hold, raising equal ones apart.
 	Order int64 `json:"order,omitempty"`
+}
+
+// SwitchAgent makes agent the one the session starts next, and remembers which
+// one it takes over from. Switching back before a start leaves nothing to hand
+// over.
+func (s *Session) SwitchAgent(agent string) {
+	if agent != s.Agent && s.SwitchedFrom == "" {
+		s.SwitchedFrom = s.Agent
+	}
+	s.Agent = agent
+	if s.SwitchedFrom == agent {
+		s.SwitchedFrom = ""
+	}
 }
 
 // orderFor is the Order a session starts with. Zero is "not set", which is

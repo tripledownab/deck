@@ -71,6 +71,14 @@ type Model struct {
 	// state, not an error.
 	runners map[string]*agent.Runner
 
+	// handoffs holds the notes being written, per session id. A session in it
+	// starts when its note arrives. See handoff.go.
+	handoffs map[string]*handoff
+	// ranSince is where and when each session last started an agent, by session
+	// id. It outlives the runner, which stopping an agent removes, and the
+	// session, whose conversation stays on record. See conversationOf.
+	ranSince map[string]agentRun
+
 	form     *form
 	browser  *browser
 	picker   *picker
@@ -147,6 +155,8 @@ func New(state *store.State, agentCmd string, agentArgs []string) Model {
 		agentCmd:  agentCmd,
 		agentArgs: agentArgs,
 		runners:   map[string]*agent.Runner{},
+		handoffs:  map[string]*handoff{},
+		ranSince:  map[string]agentRun{},
 		// No frame yet, so the first one centres the project list on the cursor.
 		projectTop: -1,
 		sidebarTop: -1,

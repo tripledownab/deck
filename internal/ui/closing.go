@@ -30,6 +30,9 @@ func (m Model) stopOrEnd() (tea.Model, tea.Cmd) {
 	if sess == nil {
 		return m, nil
 	}
+	if m.handoffs[sess.ID] != nil {
+		return m.cancelSwitch(sess)
+	}
 	if r, ok := m.runners[sess.ID]; ok && r.Status() != agent.Exited {
 		m.stopRunner(sess.ID)
 		m.attached = false

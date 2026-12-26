@@ -139,10 +139,11 @@ func claudeInfo(isClaude bool, agentPath, dir string) string {
 }
 
 // applyVersion completes the start notice, unless something has replaced it
-// since — a later notice is newer news than this one.
+// since — a later notice is newer news than this one. What a handoff put before
+// it stays (land).
 func (m *Model) applyVersion(msg agentVersionMsg) {
-	if m.notice == msg.started && m.starts == msg.seq {
-		m.notice = startedNotice(msg.agentPath, msg.dir, msg.info)
+	if said, ok := strings.CutSuffix(m.notice, msg.started); ok && m.starts == msg.seq {
+		m.notice = said + startedNotice(msg.agentPath, msg.dir, msg.info)
 	}
 }
 

@@ -1099,6 +1099,39 @@ Deck does **not** restart the process by itself. An agent that exited on
 purpose should stay exited, and one that is crashing would be respawned twenty
 times a second by the same tick that noticed.
 
+### A switch hands the conversation over (`ui/handoff.go`)
+
+`Session.SwitchAgent` records the agent that ran last in `SwitchedFrom`, and
+that is saved, so a switch made in the `e` form of a session with a worktree
+still hands over after Deck restarts. `launch` is the one way to a session's start from a key. With nothing
+to hand over it goes straight to `land`, which starts the agent and settles the
+switch. Otherwise the note is written off the UI's goroutine, and `handoffReady`
+lands when it arrives, without taking the screen from whoever has moved on.
+Until then the switch is only in `Model.handoffs`: any save writes the whole
+state, and would otherwise keep a switch that is then cancelled.
+
+The note comes from a fork of the old conversation (`agent.RunClaudeFork`,
+`agent.RunCodexFork`), so the original is what it was if the person switches
+back. `codex exec resume` would not do: it writes to the conversation even with
+`--ephemeral`. claude gets no tools. codex gets the reviewer's arguments except
+`--no-subagents`, which it refuses for a fork, so the read-only sandbox is what
+keeps that run from changing anything. `TestLiveForkAnswersAndCannotAct` is the
+proof for both.
+
+`conversationOf` decides whose conversation it is, by the rule `resumeArgs`
+follows: a worktree belongs to one session and a project directory does not. In
+the second it takes a conversation only when it is the single one that changed
+since the agent started (`ranSince`), and none when another of Deck's sessions
+ran in that directory too. A `claude` or `codex` run by hand there, in a session
+whose own agent said nothing, still passes for the session's. The new agent
+says what it understood before it acts, which is where that would show.
+
+Deck's own headless claude runs are not recorded (`streamArgs`). A review runs in
+the directory of the session it reviews, and a recorded one would be the newest
+conversation there, for a handoff and for `claude --continue` alike.
+
+`TestLiveHandoff` moves one session between the real CLIs and back.
+
 ### Teardown ordering
 
 `Model.Close` stops every agent and runs in `main` **after** `tea.Program.Run`

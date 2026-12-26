@@ -36,13 +36,16 @@ const (
 
 func (m Model) Init() tea.Cmd { return frameTick() }
 
-// Close stops every agent process.
+// Close stops every agent process, and every note still being written.
 //
 // Call this after tea.Program.Run has returned, never from Update: Stop waits
 // on the child, and waiting inside the update loop stalls the loop that would
 // otherwise keep draining output. This is the same constraint cathode
 // documents for Engine.Close.
 func (m Model) Close() {
+	for _, h := range m.handoffs {
+		h.stop()
+	}
 	for _, r := range m.runners {
 		r.Stop()
 	}
@@ -92,6 +95,9 @@ func (m Model) route(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		return m.handleKey(msg)
+
+	case handoffMsg:
+		return m.handoffReady(msg)
 
 	case agentVersionMsg:
 		m.applyVersion(msg)

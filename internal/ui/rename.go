@@ -34,7 +34,7 @@ var errSessionGone = errors.New("that session is no longer open")
 func (m Model) openRenameForm() (tea.Model, tea.Cmd) {
 	if m.focus == colContent {
 		if sess := m.dashboardSession(); sess != nil {
-			m.form = editSessionForm(sess)
+			m.form = editSessionForm(sess, m.nextAgent(sess))
 			return m, nil
 		}
 	}
@@ -50,7 +50,7 @@ func (m Model) openSessionRename() (tea.Model, tea.Cmd) {
 		m.notice = "no session to rename"
 		return m, nil
 	}
-	m.form = editSessionForm(sess)
+	m.form = editSessionForm(sess, m.nextAgent(sess))
 	return m, nil
 }
 
@@ -104,8 +104,11 @@ func (m Model) editSession(id, title, agentCmd string) (tea.Model, tea.Cmd) {
 		m.formProblem(errSessionGone)
 		return m, nil
 	}
-	switched, renamed := sess.Agent != agentCmd, sess.Title != title
-	sess.Agent = agentCmd
+	switched, renamed := m.nextAgent(sess) != agentCmd, sess.Title != title
+	if switched {
+		m.dropHandoff(id) // it is for another agent; the next start asks again
+		sess.SwitchAgent(agentCmd)
+	}
 	if err := m.setTitle(id, title); err != nil {
 		m.formProblem(err)
 		return m, nil

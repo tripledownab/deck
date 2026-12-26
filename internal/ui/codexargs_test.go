@@ -166,7 +166,7 @@ func TestCodexStartsIdleAndWired(t *testing.T) {
 	m.coord = c
 	t.Cleanup(func() { m.Close() })
 
-	next, _ := m.start(sess)
+	next, _ := m.start(sess, "")
 	m = next.(Model)
 	if m.fault != nil {
 		t.Fatal(m.fault)
@@ -215,7 +215,7 @@ echo '{"type":"turn.completed","usage":{"output_tokens":7}}'
 	m := sized(New(st, "codex", nil), 120, 30)
 	m.coord = c
 	t.Cleanup(func() { m.Close() })
-	next, _ := m.start(sess)
+	next, _ := m.start(sess, "")
 	if m = next.(Model); m.fault != nil {
 		t.Fatal(m.fault)
 	}

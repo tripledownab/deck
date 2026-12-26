@@ -83,6 +83,25 @@ func (m Model) agentArgsFor(sess *store.Session) []string {
 	return append(args, resumeArgs(sess)...)
 }
 
+// takesOpening reports whether an agent accepts its first prompt as an
+// argument, after a resume as well.
+func takesOpening(command string) bool {
+	switch filepath.Base(command) {
+	case "claude", "codex":
+		return true
+	}
+	return false
+}
+
+// openingArgs passes that prompt. The -- keeps it from being read as one more
+// value of the option before it: claude's --mcp-config takes a list.
+func openingArgs(opening string) []string {
+	if opening == "" {
+		return nil
+	}
+	return []string{"--", opening}
+}
+
 // resumeArgs asks the agent to pick up its own prior conversation, or is empty
 // when there is none to pick up.
 //

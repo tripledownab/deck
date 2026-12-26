@@ -275,7 +275,24 @@ going, and keeps its name in the session's bar, until it is stopped. When an
 agent exits — you quit it, or it crashed — `↵` on the session opens the agent
 list on that agent: `↵` again restarts it, and choosing another starts that one
 instead and keeps it for the session, once it has started. The worktree, branch
-and title stay the same. Starting `claude` in an isolated session continues the
+and title stay the same.
+
+The conversation goes along as a note. No agent can open another's conversation,
+so the one that had it is asked, without any means to change a file, to write
+down the goal, what was decided, what is done and the next step. The new agent
+gets that as its first prompt, says what it understood, and waits for you. While
+the note is written, `↵` starts the new agent at once and `x` cancels the switch.
+Without a note — you did not wait, or the old agent is at its usage limit — the
+new one gets the start and the end of the conversation instead. The footer says
+which it was, and what a `claude` note cost.
+
+A note can be written by `claude`, `codex` or `cathode`, and given to `claude` or
+`codex`. A session in the project directory shares it with others, so there Deck
+hands over only a conversation it can tell apart: the single one that changed
+since the session's agent started, with no other session run there since Deck
+started.
+
+Starting `claude` in an isolated session continues the
 latest `claude` conversation in that worktree, and cathode's backend writes its
 conversations there too, so after a switch from `cathode` that may be the one
 cathode was having. Starting `codex` there continues the latest conversation

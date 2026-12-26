@@ -132,7 +132,7 @@ func (m Model) command(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "esc", " ":
 		m.attached = false
 	case "enter", "i":
-		return m.attach()
+		return m.enter()
 	case "t":
 		return m.openThemePicker()
 	case "?":

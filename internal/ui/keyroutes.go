@@ -61,7 +61,7 @@ func (m Model) sessionKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case key.Matches(msg, m.keys.Down):
 		m.moveRow(1)
 	case key.Matches(msg, m.keys.Enter):
-		return m.attach()
+		return m.enter()
 	case key.Matches(msg, m.keys.NewSession):
 		return m.openNewSessionForm()
 	case key.Matches(msg, m.keys.Rename):

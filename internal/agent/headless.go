@@ -58,8 +58,13 @@ func (r HeadlessRun) Failed() bool { return r.Failure != "" }
 // parser for the non-live path would be a second place for the field names to
 // drift. --verbose is required alongside it, and --include-partial-messages is
 // what makes the output count move during a turn rather than once at the end.
+//
+// --no-session-persistence because claude files a conversation under the
+// directory it ran in. That is a session's own directory, where a recorded run
+// would be the latest conversation and be taken for the session's.
 var streamArgs = []string{
 	"-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+	"--no-session-persistence",
 }
 
 // RunClaude runs one non-interactive turn in dir and reports what it cost,
