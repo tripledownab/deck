@@ -1130,7 +1130,8 @@ Deck's own headless claude runs are not recorded (`streamArgs`). A review runs i
 the directory of the session it reviews, and a recorded one would be the newest
 conversation there, for a handoff and for `claude --continue` alike.
 
-`TestLiveHandoff` moves one session between the real CLIs and back.
+`TestLiveHandoff` moves one session between the real CLIs and back, and
+`TestLiveHandoffThroughCathode` takes one through cathode.
 
 ### Teardown ordering
 
