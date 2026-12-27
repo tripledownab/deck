@@ -286,11 +286,13 @@ Without a note — you did not wait, or the old agent is at its usage limit — 
 new one gets the start and the end of the conversation instead. The footer says
 which it was, and what a `claude` note cost.
 
-A note can be written by `claude`, `codex` or `cathode`, and given to `claude` or
-`codex`. A session in the project directory shares it with others, so there Deck
-hands over only a conversation it can tell apart: the single one that changed
-since the session's agent started, with no other session run there since Deck
-started.
+A note can be written by, and given to, `claude`, `codex` and `cathode`. An older
+`cathode` starts without the note and does not say so: use one whose `/backend`
+hands over a note too.
+
+A session in the project directory shares it with others, so there Deck hands
+over only a conversation it can tell apart: the single one that changed since the
+session's agent started, with no other session run there since Deck started.
 
 Starting `claude` in an isolated session continues the
 latest `claude` conversation in that worktree, and cathode's backend writes its

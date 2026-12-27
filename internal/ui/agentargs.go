@@ -84,10 +84,11 @@ func (m Model) agentArgsFor(sess *store.Session) []string {
 }
 
 // takesOpening reports whether an agent accepts its first prompt as an
-// argument, after a resume as well.
+// argument, after a resume as well. A cathode from before it did ignores one
+// without a word, and has no version to ask.
 func takesOpening(command string) bool {
 	switch filepath.Base(command) {
-	case "claude", "codex":
+	case "claude", "codex", "cathode":
 		return true
 	}
 	return false

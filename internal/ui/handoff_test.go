@@ -431,15 +431,37 @@ func TestNoHandoffSaysWhy(t *testing.T) {
 	}
 }
 
-// TestAnAgentThatTakesNoPromptIsNotWaitedFor: cathode would read the argument
-// as nothing, and the note would be paid for and lost.
-func TestAnAgentThatTakesNoPromptIsNotWaitedFor(t *testing.T) {
+// TestCathodeIsGivenTheNote after its own flags, which it stops reading at the
+// first argument that is not one.
+func TestCathodeIsGivenTheNote(t *testing.T) {
 	m, sess, bin := switching(t, writesNote, true)
+	m.agentArgs = []string{"-mode", "ask"}
 	if err := os.WriteFile(filepath.Join(bin, "cathode"), []byte("#!/bin/sh\n"+recordsArgs), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	m, _ = pick(m, sess, "cathode")
-	if len(m.handoffs) != 0 || !strings.Contains(m.notice, "cathode takes no first prompt") {
+	m, cmd := pick(m, sess, "cathode")
+	if cmd == nil || len(m.handoffs) != 1 {
+		t.Fatalf("no handoff: %s", m.notice)
+	}
+	m = update(m, cmd())
+	args := startedArgs(t, bin, "cathode")
+	if !strings.HasPrefix(args, "-mode\nask\n--\nYou are taking over this work from another agent, claude.") || !strings.Contains(args, "THE-NOTE") {
+		t.Errorf("cathode was started with %q", args)
+	}
+	if sess.Agent != "cathode" || !strings.Contains(m.notice, "handed over a note") {
+		t.Errorf("agent %q, notice %q", sess.Agent, m.notice)
+	}
+}
+
+// TestAnAgentThatTakesNoPromptIsNotWaitedFor: the note would be paid for and
+// lost.
+func TestAnAgentThatTakesNoPromptIsNotWaitedFor(t *testing.T) {
+	m, sess, bin := switching(t, writesNote, true)
+	if err := os.WriteFile(filepath.Join(bin, "gemini"), []byte("#!/bin/sh\n"+recordsArgs), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m, _ = pick(m, sess, "gemini")
+	if len(m.handoffs) != 0 || !strings.Contains(m.notice, "gemini takes no first prompt") {
 		t.Errorf("%d notes being written, notice %q", len(m.handoffs), m.notice)
 	}
 }
